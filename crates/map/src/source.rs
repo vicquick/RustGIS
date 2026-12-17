@@ -745,6 +745,12 @@ fn database_open_error(e: rustgis_data::DataError) -> rustgis_data::DataError {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+use rustgis_data::source::postgis::Catalogue;
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct Catalogue;
+
 /// Connects to a PostgreSQL layer's server, sharing a connection already open to it with the
 /// same password: the first step of [`open_postgis`], and all a login check needs.
 #[cfg(not(target_arch = "wasm32"))]
@@ -762,10 +768,10 @@ fn connect_postgis(pg: &PostgisOrigin) -> rustgis_data::Result<Arc<rustgis_data:
 /// Connects to a PostGIS layer's table again (a project opening). Only a password given this
 /// session is sent: a project file names its server, which must never get the user's own
 /// credentials (`PGPASSWORD`, the password file) just for being opened.
-fn open_postgis(pg: &PostgisOrigin) -> rustgis_data::Result<Box<dyn FeatureSource>> {
+fn open_postgis(pg: &PostgisOrigin, catalogue: &Catalogue) -> rustgis_data::Result<Box<dyn FeatureSource>> {
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = pg;
+        let _ = (pg, catalogue);
         Err(rustgis_data::DataError::Format("PostGIS databases are read in the desktop app".into()))
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -774,7 +780,7 @@ fn open_postgis(pg: &PostgisOrigin) -> rustgis_data::Result<Box<dyn FeatureSourc
         let conn = connect_postgis(pg)?;
         // A source let go while it connected stops here, before reading its table.
         rustgis_data::progress::check()?;
-        let table = postgis::find_table(&conn, &pg.table)?;
+        let table = catalogue.find(&conn, &pg.table)?;
         Ok(Box::new(postgis::PostgisSource::open(conn, table, pg.family, pg.crs.as_deref())?))
     }
 }
@@ -966,7 +972,7 @@ impl rustgis_data::progress::Probe for OpeningProgress {
 
 /// What opens a source off the frame.
 #[cfg(not(target_arch = "wasm32"))]
-type LocalWork = Box<dyn FnOnce() -> rustgis_data::Result<Box<dyn FeatureSource>> + Send>;
+type LocalWork = Box<dyn FnOnce(&Catalogue) -> rustgis_data::Result<Box<dyn FeatureSource>> + Send>;
 
 /// A database layer's login, checked alone before its database's other layers open side by side
 /// ([`open_databases`]): a connection to its server, returned so it stays open, and shared, while
@@ -1026,10 +1032,12 @@ impl Drop for LocalOpen {
 impl LocalOpen {
     /// Runs the open with its Cancel and authority, and lands its result; returns whether it was
     /// refused for its login.
-    fn run(mut self) -> bool {
+    fn run(mut self, catalogue: &Catalogue) -> bool {
         let work = self.work.take();
         let result = self
-            .within(|| work.ok_or_else(|| rustgis_data::DataError::Format("opening the layer stopped before it finished".into()))?())
+            .within(|| {
+                work.ok_or_else(|| rustgis_data::DataError::Format("opening the layer stopped before it finished".into()))?(catalogue)
+            })
             .map(Arc::from);
         let login = matches!(result, Err(rustgis_data::DataError::Login(_)));
         Self::land(&self.land, result.map_err(OpenFailure::typed), login);
@@ -1185,6 +1193,7 @@ fn side_by_side<T: Send>(
 /// to connect lands on the first, and the others open side by side.
 #[cfg(not(target_arch = "wasm32"))]
 fn run_together(mut opens: Vec<LocalOpen>, share: usize, capture: &rustgis_data::diagnostics::Capture) {
+    let catalogue = Catalogue::default();
     let Some(first) = opens.first_mut() else { return };
     let mut connected = None;
     let refused = match first.check_login() {
@@ -1202,7 +1211,7 @@ fn run_together(mut opens: Vec<LocalOpen>, share: usize, capture: &rustgis_data:
         None => {
             let first = opens.remove(0);
             let land = first.land.clone();
-            let refused = first.run();
+            let refused = first.run(&catalogue);
             wake();
             // The first one's refusal, said by each of the others.
             refused.then(|| {
@@ -1221,7 +1230,7 @@ fn run_together(mut opens: Vec<LocalOpen>, share: usize, capture: &rustgis_data:
         return;
     }
     side_by_side(opens, share, capture, |open, _| {
-        open.run();
+        open.run(&catalogue);
         wake();
     });
     drop(connected);
@@ -2165,12 +2174,12 @@ impl SourceLayer {
 
     /// Opens a linked layer with its saved field order where the file supports name-based reads.
     pub(crate) fn open_for_fields(&mut self, fields: &[rustgis_data::Field]) -> Result<(), String> {
-        self.open_fields(fields, false)
+        self.open_fields(fields, false, &Catalogue::default())
     }
 
     /// Reopens an assigned point cloud off the frame while restoring its project.
     pub(crate) fn open_saved(&mut self, fields: &[rustgis_data::Field]) -> Result<(), String> {
-        self.open_fields(fields, true)
+        self.open_fields(fields, true, &Catalogue::default())
     }
 
     /// Whether opening the saved source starts a native local LAS or LAZ read.
@@ -2187,7 +2196,13 @@ impl SourceLayer {
         name.is_some_and(rustgis_data::lidar::is_lidar_name)
     }
 
-    fn open_fields(&mut self, fields: &[rustgis_data::Field], restoring: bool) -> Result<(), String> {
+    /// Opens one of the layers being reconnected together after a database login.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open_with_catalogue(&mut self, catalogue: &Catalogue) -> Result<(), String> {
+        self.open_fields(&[], false, catalogue)
+    }
+
+    fn open_fields(&mut self, fields: &[rustgis_data::Field], restoring: bool, catalogue: &Catalogue) -> Result<(), String> {
         #[cfg(target_arch = "wasm32")]
         let _ = restoring;
         rustgis_data::source::remote::check_still(&rustgis_data::source::remote::current_still())?;
@@ -2220,7 +2235,7 @@ impl SourceLayer {
         #[cfg(not(target_arch = "wasm32"))]
         let reopen_point_cloud = restoring && self.reopens_assigned_point_cloud();
         let src = if let Some(pg) = &self.postgis {
-            open_postgis(pg)
+            open_postgis(pg, catalogue)
         } else if let Some(my) = &self.mysql {
             open_mysql(my)
         } else if let Some(ms) = &self.sqlserver {
@@ -2388,11 +2403,11 @@ impl SourceLayer {
     /// Copies share its result and Cancel; the initiating authority is checked during the scan.
     #[cfg(not(target_arch = "wasm32"))]
     fn open_local(&mut self, work: impl FnOnce() -> rustgis_data::Result<Box<dyn FeatureSource>> + Send + 'static) -> Result<(), String> {
-        let open = self.begin_local(Box::new(work));
+        let open = self.begin_local(Box::new(move |_| work()));
         let capture = rustgis_data::diagnostics::Capture::current();
         let job = move || {
             let _diagnostics = capture.enter();
-            open.run();
+            open.run(&Default::default());
             wake();
         };
         if let Err(e) = std::thread::Builder::new().name("rustgis-source-open".into()).spawn(job) {
@@ -2465,14 +2480,17 @@ impl SourceLayer {
         let columns = self.columns.clone();
         let (work, login): (LocalWork, LoginCheck) = if let Some(pg) = self.postgis.clone() {
             let check = pg.clone();
-            (Box::new(move || open_postgis(&pg).map(|s| with_columns(s, &columns))), Box::new(move || kept(connect_postgis(&check))))
+            (
+                Box::new(move |catalogue| open_postgis(&pg, catalogue).map(|s| with_columns(s, &columns))),
+                Box::new(move || kept(connect_postgis(&check))),
+            )
         } else if let Some(my) = self.mysql.clone() {
             let check = my.clone();
-            (Box::new(move || open_mysql(&my).map(|s| with_columns(s, &columns))), Box::new(move || kept(connect_mysql(&check))))
+            (Box::new(move |_| open_mysql(&my).map(|s| with_columns(s, &columns))), Box::new(move || kept(connect_mysql(&check))))
         } else {
             let ms = self.sqlserver.clone()?;
             let check = ms.clone();
-            (Box::new(move || open_sqlserver(&ms).map(|s| with_columns(s, &columns))), Box::new(move || kept(connect_sqlserver(&check))))
+            (Box::new(move |_| open_sqlserver(&ms).map(|s| with_columns(s, &columns))), Box::new(move || kept(connect_sqlserver(&check))))
         };
         self.conversion_fallback = None;
         self.conversion_notes_unsaid.clear();
@@ -3647,12 +3665,12 @@ mod tests {
         let mut a = super::SourceLayer::default();
         let mut b = super::SourceLayer::default();
         let counted = attempts.clone();
-        let first = a.begin_local(Box::new(move || {
+        let first = a.begin_local(Box::new(move |_| {
             counted.fetch_add(1, Ordering::Relaxed);
             Err(DataError::Login("refused driver detail".into()))
         }));
         let counted = attempts.clone();
-        let second = b.begin_local(Box::new(move || {
+        let second = b.begin_local(Box::new(move |_| {
             counted.fetch_add(1, Ordering::Relaxed);
             Err(DataError::Format("must not connect twice".into()))
         }));
@@ -3666,8 +3684,8 @@ mod tests {
         a.opening.as_ref().unwrap().progress.as_ref().unwrap().cancelled.store(true, Ordering::Relaxed);
         assert_eq!(a.open().unwrap_err(), "opening the layer was cancelled");
         assert!(a.login);
-        let retry = a.begin_local(Box::new(|| Err(DataError::Io(std::io::Error::from(std::io::ErrorKind::NotFound)))));
-        retry.run();
+        let retry = a.begin_local(Box::new(|_| Err(DataError::Io(std::io::Error::from(std::io::ErrorKind::NotFound)))));
+        retry.run(&Default::default());
         let error = a.open().unwrap_err();
         assert_eq!(ErrorCode::from_message(&error), Some(ErrorCode::FileNotFound));
         assert!(!a.login);
@@ -3736,7 +3754,7 @@ mod tests {
                 .iter_mut()
                 .map(|l| {
                     let (opened, shared) = (opened.clone(), Arc::downgrade(&connection));
-                    let mut open = l.begin_local(Box::new(move || {
+                    let mut open = l.begin_local(Box::new(move |_| {
                         opened.fetch_add(1, Ordering::Relaxed);
                         Err(DataError::Format(format!("connected: {}", shared.strong_count() > 1)))
                     }));
@@ -4616,14 +4634,14 @@ mod tests {
         let mut src = super::SourceLayer::default();
         let work = {
             let ran = ran.clone();
-            Box::new(move || {
+            Box::new(move |_: &super::Catalogue| {
                 ran.store(true, Ordering::Relaxed);
                 Err(rustgis_data::DataError::Format("opened".into()))
             })
         };
         let open = src.begin_local(work);
         drop(src);
-        assert!(!open.run());
+        assert!(!open.run(&Default::default()));
         assert!(!ran.load(Ordering::Relaxed));
     }
 }
