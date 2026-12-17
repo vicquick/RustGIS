@@ -8056,7 +8056,9 @@ fn render_frame_attempt(
                             }
                             // (One past the room, in a layer drawing fills in levels, still stacks its
                             // own fills by level, as the block's walls show them.)
-                            Geometry::Polygon(polys) if !fills.is_empty() => ctx.filled(dest, polys, &sym, &layer.fills_as_drawn(fills)),
+                            Geometry::Polygon(polys) if !fills.is_empty() || pattern_fill::border(strokes).is_some() => {
+                                ctx.area(dest, polys, &sym, &layer.fills_as_drawn(fills), pattern_fill::border(strokes));
+                            }
                             _ => ctx.feature(dest, g, &sym),
                         }
                     }
@@ -8118,7 +8120,11 @@ fn render_frame_attempt(
                             }
                             let rim = Symbol { fill: Rgba::new(0, 0, 0, 0), ..sym };
                             if level == outline && sym.stroke.a() > 0 && !splat(ctx, dest, &rim) {
-                                ctx.feature(dest, g, &rim);
+                                if let Some(dash) = pattern_fill::border(styler.style(*row).1) {
+                                    ctx.area(dest, polys, &rim, &[], Some(dash));
+                                } else {
+                                    ctx.feature(dest, g, &rim);
+                                }
                             }
                             continue;
                         }
@@ -23866,6 +23872,32 @@ mod tests {
         // Dashes count, not rounds of the pattern: four dashes a 4-pixel round is 200,000 too.
         let four = rustgis_map::symbology::Dash::new(&[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]).unwrap();
         assert!(ctx.dash(&four, &zigzag).is_none());
+    }
+
+    #[test]
+    fn a_dashed_polygon_draws_gaps_without_losing_its_fill() {
+        let mut m = Map::new("Map");
+        m.basemap = rustgis_map::Basemap::Blank;
+        let mut d = Dataset::new("lots", GeometryType::Polygon, vec![]);
+        let ring = [(-1.0, 0.0), (1.0, 0.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, 0.0)];
+        let points = ring.into_iter().map(|(x, y)| Coord::new(x, y)).collect();
+        d.push(Some(Geometry::Polygon(vec![vec![points]])), vec![]);
+        let id = m.add_dataset(d);
+        let camera = Camera { center: lonlat_to_merc(Coord::new(0.0, 0.0)), res: 1500.0, bearing: 0.0, pitch: 0.0 };
+        let view = View { width: 200.0, height: 200.0, pixels_per_point: 1.0, camera, sky: false };
+        let l = m.layer_mut(id).unwrap();
+        let mut s = l.symbol(0);
+        s.stroke_width = 4.0;
+        s.stroke = Rgba::rgb(0, 0, 0);
+        s.fill = Rgba::rgb(255, 0, 0);
+        l.renderer = rustgis_map::Renderer::Single(s);
+        let dash = rustgis_map::symbology::Dash::new(&[10.0, 10.0]);
+        l.line_strokes = vec![rustgis_map::LineStroke { dash, ..Default::default() }];
+        let r = render(&mut m, &view).unwrap();
+        let on = (40..160).filter(|x| r.pixmap.pixel(*x, 100).unwrap().red() < 128).count();
+        assert!((55..=65).contains(&on), "{on}");
+        let fill = r.pixmap.pixel(100, 70).unwrap();
+        assert!(fill.red() > 240 && fill.green() < 10);
     }
 
     #[test]

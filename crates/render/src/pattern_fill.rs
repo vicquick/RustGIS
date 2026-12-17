@@ -46,11 +46,34 @@ thread_local! {
     static PROVISIONAL: RefCell<HashMap<Key, Option<Arc<Pixmap>>>> = RefCell::new(HashMap::new());
 }
 
+/// A polygon keeps the pattern of its single outline beside its fills.
+pub(crate) fn border(strokes: &[rustgis_map::LineStroke]) -> Option<rustgis_map::symbology::Dash> {
+    match strokes {
+        [one] if one.markers.is_none() && one.arrow.is_none() && one.offset == 0.0 => one.dash,
+        _ => None,
+    }
+}
+
 impl Ctx<'_> {
     /// Draws `polys` with its stacked `fills`, bottom first (a fill without a colour of its own
     /// takes the symbol's), then the symbol's outline over them.
     pub(crate) fn filled(&self, pm: &mut Canvas, polys: &[Vec<Vec<Coord>>], s: &Symbol, fills: &[FillLayer]) {
+        self.area(pm, polys, s, fills, None);
+    }
+
+    /// Draw a polygon and its outline on the same path, including the inner rings.
+    pub(crate) fn area(
+        &self,
+        pm: &mut Canvas,
+        polys: &[Vec<Vec<Coord>>],
+        s: &Symbol,
+        fills: &[FillLayer],
+        dash: Option<rustgis_map::symbology::Dash>,
+    ) {
         let Some(path) = self.polygon_path(polys) else { return };
+        if dash.is_some() && fills.is_empty() && s.fill.a() > 0 && !self.wireframe {
+            pm.fill_path(&path, &paint(s.fill, 1.0), FillRule::EvenOdd, Transform::identity(), None);
+        }
         // The map's origin in device pixels, in f64: the patterns' lattice point.
         let origin = match self.globe {
             Some(_) => (0.0, 0.0),
@@ -110,7 +133,21 @@ impl Ctx<'_> {
             }
         }
         if s.stroke.a() > 0 {
-            self.outline(pm, &path, &paint(s.stroke, 1.0), s.stroke_width);
+            if let Some(d) = dash {
+                let dash = self.dash(&d, &path).and_then(|v| tiny_skia::StrokeDash::new(v, 0.0));
+                if dash.is_none() {
+                    crate::approximations::dashes_drawn_solid();
+                }
+                let stroke = tiny_skia::Stroke {
+                    width: (s.stroke_width * self.ppp).max(0.5),
+                    line_join: tiny_skia::LineJoin::Round,
+                    dash,
+                    ..Default::default()
+                };
+                pm.stroke_path(&path, &paint(s.stroke, 1.0), &stroke, Transform::identity(), None);
+            } else {
+                self.outline(pm, &path, &paint(s.stroke, 1.0), s.stroke_width);
+            }
         }
     }
 }
