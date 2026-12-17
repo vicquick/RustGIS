@@ -247,6 +247,16 @@ fn number(v: f64) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// Only picture markers accept text as glyph outlines. North arrows keep the
+/// stricter reader, which rejects text instead of silently omitting it.
+pub(super) fn read_marker(text: &str, cap: u64, matched: &mut u64) -> Result<usvg::Tree, Refusal> {
+    let doc = parse(text)?;
+    match super::svg_text::outline(text, &doc)? {
+        Some(outlined) => read(&outlined, cap, matched),
+        None => read_document(&doc, cap, matched),
+    }
+}
+
 /// SVG text `text` read into a tree: within [`XML_NODES`], [`ELEMENTS`], [`POINTS`], [`CSS_STEPS`],
 /// [`STYLE_UNITS`] and [`ATTRIBUTE_PAIRS`], its root an `<svg>`, with no images resolved and no
 /// files read. Matching its style sheets ([`css_steps`]) stops at `cap` too, what the run has
@@ -254,27 +264,30 @@ fn number(v: f64) -> String {
 /// set to the steps it took, refused or not, which its length doesn't bound, for the run to be
 /// charged them.
 pub(super) fn read(text: &str, cap: u64, matched: &mut u64) -> Result<usvg::Tree, Refusal> {
-    let doc = parse(text)?;
+    read_document(&parse(text)?, cap, matched)
+}
+
+fn read_document(doc: &roxmltree::Document, cap: u64, matched: &mut u64) -> Result<usvg::Tree, Refusal> {
     if doc.descendants().any(undrawn) {
         return Err(Refusal::Undrawn);
     }
-    let sized = viewport(&doc).is_some();
+    let sized = viewport(doc).is_some();
     if doc.descendants().any(|n| unknown_radius(n, sized)) {
         return Err(Refusal::UnknownRadius);
     }
     // Before simplecss reads the sheets and `style` attributes, here and in usvg.
-    if style_units(&doc) > STYLE_UNITS {
+    if style_units(doc) > STYLE_UNITS {
         return Err(Refusal::TooMuchToRead);
     }
-    with_sheet(&doc, |sheet| {
-        let (_, by_sheet) = elements(&doc, sheet, cap, matched)?;
-        if nested_markers(&doc, &by_sheet) { Err(Refusal::TooMuch) } else { Ok(()) }
+    with_sheet(doc, |sheet| {
+        let (_, by_sheet) = elements(doc, sheet, cap, matched)?;
+        if nested_markers(doc, &by_sheet) { Err(Refusal::TooMuch) } else { Ok(()) }
     })?;
     let opt = usvg::Options { resources_dir: None, max_depth: DEPTH, ..Default::default() };
     let resolvers = usvg::Resolvers {
         image_href: usvg::ImageHrefResolver { resolve_data: Box::new(|_, _, _, _| None), resolve_string: Box::new(|_, _, _| None) },
     };
-    usvg::Tree::from_xmltree(&doc, &opt, &resolvers).map_err(|e| match e {
+    usvg::Tree::from_xmltree(doc, &opt, &resolvers).map_err(|e| match e {
         usvg::Error::ElementsLimitReached => Refusal::TooMuch,
         // usvg checks the depth of every node, a comment or a line break too, which the count
         // doesn't walk.

@@ -3,6 +3,8 @@
 //! an SVG ([`svg`]).
 
 mod svg;
+mod svg_text;
+mod svg_vector;
 
 use rustgis_map::qgis::SvgColours;
 use std::cell::RefCell;
@@ -245,6 +247,9 @@ struct Decoded {
     packed: OnceLock<Option<Arc<Pixels>>>,
     /// Its colour as a whole ([`marker_mean`]), worked out the first time it is asked for.
     mean: OnceLock<rustgis_map::Rgba>,
+    /// An SVG's tree, kept for vector exports to draw its paths rather than its pixels
+    /// ([`svg_vector`]); `None` for a PNG or JPEG.
+    vector: Option<Arc<resvg::usvg::Tree>>,
 }
 
 /// A picture marker's decoded image, or why it is drawn as a circle.
@@ -367,7 +372,9 @@ fn marker_in(store: &mut Store, b64: &str) -> Marker {
     let held = u64::from(fw) * u64::from(fh) * 4;
     store.budget.take(pixels, held, (RUN_MARKER_PIXELS, RUN_MARKER_BYTES))?;
     let found = decode_bytes(&bytes, MARKER_SIDE)
-        .map(|(image, aspect)| Arc::new(Decoded { image: Arc::new(image), aspect, packed: OnceLock::new(), mean: OnceLock::new() }))
+        .map(|(image, aspect)| {
+            Arc::new(Decoded { image: Arc::new(image), aspect, packed: OnceLock::new(), mean: OnceLock::new(), vector: None })
+        })
         .ok_or(NotAnImage);
     // Settled to what it holds: nothing for one that doesn't decode. Its pixels stay charged: one
     // can fail at its last row, having taken the time they stand for, and charging less would let
@@ -427,7 +434,7 @@ fn svg_in(store: &mut Store, id: u128, bytes: &[u8]) -> Marker {
     // Matching takes at most what the run has left, so the run's bound holds for it too.
     let room = RUN_MARKER_PIXELS.saturating_sub(store.budget.pixels);
     let mut matched = 0;
-    let tree = text.map_err(|_| SvgNotUtf8).and_then(|text| svg::read(text, room, &mut matched).map_err(MarkerRefusal::from));
+    let tree = text.map_err(|_| SvgNotUtf8).and_then(|text| svg::read_marker(text, room, &mut matched).map_err(MarkerRefusal::from));
     let matching_charge = if matched > 0 { store.budget.take(matched, 0, limits) } else { Ok(()) };
     // Refused for the run by its matching, past the run's pixels, which are never given back, it
     // stays refused until RustGIS restarts, and is kept: reading it again would only match it again.
@@ -449,7 +456,13 @@ fn svg_in(store: &mut Store, id: u128, bytes: &[u8]) -> Marker {
             return Err(NotAnImage);
         };
         // Its proportions as drawn, as a PNG's: one thinner than a pixel is drawn a pixel thick.
-        Ok(Arc::new(Decoded { image: Arc::new(image), aspect: ph as f32 / pw as f32, packed: OnceLock::new(), mean: OnceLock::new() }))
+        Ok(Arc::new(Decoded {
+            image: Arc::new(image),
+            aspect: ph as f32 / pw as f32,
+            packed: OnceLock::new(),
+            mean: OnceLock::new(),
+            vector: Some(Arc::new(tree)),
+        }))
     });
     if keep_refusal || !matches!(found, Err(PastRunPixels)) {
         store.images.insert(id, found.clone());
@@ -700,11 +713,15 @@ fn held_here() -> usize {
 
 /// Runs `f` on picture marker `p`'s decoded image, its height for its width and, with `pack`, the
 /// image compressed (see [`Decoded::packed`]); or why it is drawn as a circle.
-fn with_marker<R>(p: Picture, pack: bool, f: impl FnOnce(&Arc<Pixmap>, f32, Option<&Arc<Pixels>>) -> R) -> Result<R, MarkerRefusal> {
+fn with_marker<R>(
+    p: Picture,
+    pack: bool,
+    f: impl FnOnce(&Arc<Pixmap>, f32, Option<&Arc<Pixels>>, Option<&resvg::usvg::Tree>) -> R,
+) -> Result<R, MarkerRefusal> {
     let found = marker_met(p)?;
     let charge = |bytes| store().budget.hold(bytes);
     let packed = if pack { found.packed.get_or_init(|| self::pack(&found.image, charge)).as_ref() } else { None };
-    Ok(f(&found.image, found.aspect, packed))
+    Ok(f(&found.image, found.aspect, packed, found.vector.as_deref()))
 }
 
 /// Marker image `image` compressed ([`Decoded::packed`]) and its bytes charged with `charge`
@@ -787,9 +804,17 @@ pub(crate) fn marker_aspect(p: Picture) -> Option<f32> {
 pub(crate) fn draw_marker(pm: &mut Canvas, p: Picture, width: f32, t: Transform, opacity: f32) -> bool {
     // Compressed once for every point of a vector export.
     let pack = pm.is_recording();
-    with_marker(p, pack, |img, aspect, packed| {
+    with_marker(p, pack, |img, aspect, packed, tree| {
         let height = width * aspect;
-        let at = t.pre_translate(-width / 2.0, -height / 2.0).pre_scale(width / img.width() as f32, height / img.height() as f32);
+        let corner = t.pre_translate(-width / 2.0, -height / 2.0);
+        // An SVG in a vector export: its paths, scaled from its own units to the marker's size.
+        if let Some(drawing) = tree.filter(|_| pack).and_then(svg_vector::record) {
+            let at = corner.pre_scale(width / drawing.width, height / drawing.height);
+            if pm.draw_vector(drawing, at, opacity) {
+                return;
+            }
+        }
+        let at = corner.pre_scale(width / img.width() as f32, height / img.height() as f32);
         let paint = PixmapPaint { opacity, quality: FilterQuality::Bilinear, ..PixmapPaint::default() };
         pm.draw_shared(img, packed, &paint, at);
     })
@@ -1678,5 +1703,79 @@ mod tests {
         })
         .join()
         .unwrap();
+    }
+
+    /// What a recorded drawing's items hold, groups opened: (fills, strokes, pictures).
+    fn kinds(items: &[crate::vector::Item]) -> (usize, usize, usize) {
+        use crate::vector::Item;
+        items.iter().fold((0, 0, 0), |(f, s, i), item| match item {
+            Item::Fill { .. } => (f + 1, s, i),
+            Item::Stroke { .. } => (f, s + 1, i),
+            Item::Image(_) => (f, s, i + 1),
+            Item::Group(g) => {
+                let (gf, gs, gi) = kinds(&g.items);
+                (f + gf, s + gs, i + gi)
+            }
+            Item::Glyphs(_) => (f, s, i),
+        })
+    }
+
+    /// An SVG marker drawn on `canvas` (40 pixels wide at (50, 50)): what was recorded.
+    fn recorded(svg_text: &str) -> (usize, usize, usize) {
+        let mut canvas = Canvas::recording(100, 100).unwrap();
+        assert!(draw_marker(&mut canvas, Picture::new(&b64(svg_text)), 40.0, Transform::from_translate(50.0, 50.0), 1.0));
+        let (_, _, items) = canvas.into_drawing().unwrap().finish();
+        kinds(&items)
+    }
+
+    /// A vector export keeps an SVG marker's paths as vectors (a printed icon stays sharp), not
+    /// its pixels: fills, strokes (dashed too), gradients, group opacity and clips.
+    #[test]
+    fn a_vector_export_keeps_an_svg_markers_paths() {
+        let (fills, strokes, pictures) = recorded(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">
+                <defs>
+                  <linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+                  <linearGradient id="u" gradientUnits="userSpaceOnUse" x1="0" x2="20"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+                  <clipPath id="c"><rect width="10" height="10"/></clipPath>
+                </defs>
+                <rect width="20" height="10" fill="url(#g)"/>
+                <g opacity="0.5" clip-path="url(#c)"><circle cx="5" cy="5" r="6" fill="#0a0"/></g>
+                <path d="M0 9 H20" fill="none" stroke="#000" stroke-dasharray="2 1"/>
+                <path d="M0 1 H20" fill="none" stroke="url(#u)" stroke-width="2"/>
+            </svg>"##,
+        );
+        assert_eq!(pictures, 0, "no picture of the marker");
+        assert_eq!((fills, strokes), (3, 1), "the rect, the circle and the gradient stroke filled; the dashed line a stroke");
+    }
+
+    /// One a drawing can't keep as the SVG (a pattern) is drawn as its pixels, as before; a PNG too.
+    #[test]
+    fn a_marker_vectors_cant_hold_is_drawn_as_its_pixels() {
+        let (fills, strokes, pictures) = recorded(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+                <defs><pattern id="p" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1"/></pattern></defs>
+                <rect width="10" height="10" fill="url(#p)"/>
+            </svg>"##,
+        );
+        assert_eq!((fills, strokes, pictures), (0, 0, 1));
+    }
+
+    /// A canvas that doesn't record (the map, a PNG export) draws an SVG marker's pixels.
+    #[test]
+    fn a_pixel_canvas_draws_an_svg_markers_pixels() {
+        let mut canvas = Canvas::new(100, 100).unwrap();
+        let svg_text = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/></svg>"##;
+        assert!(draw_marker(&mut canvas, Picture::new(&b64(svg_text)), 40.0, Transform::from_translate(50.0, 50.0), 1.0));
+        assert_eq!(canvas.pixmap().pixel(50, 50).map(|p| (p.red(), p.green(), p.blue())), Some((255, 0, 0)));
+    }
+
+    /// An SVG marker's text is drawn, as its glyphs' paths: kept as vectors in a vector export.
+    #[test]
+    fn an_svg_markers_text_is_drawn_as_paths() {
+        let (fills, _, pictures) = recorded(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 12"><text x="15" y="10" font-size="10" text-anchor="middle" fill="#036">P+R</text></svg>"##,
+        );
+        assert_eq!((fills, pictures), (1, 0));
     }
 }
