@@ -116,7 +116,7 @@ fn marker_images(
     embedded_only: Option<&'static str>,
 ) -> impl FnMut(&str, Option<&qgis::SvgColours>) -> Result<(String, f32, bool), (&'static str, bool)> {
     let mut read = 0;
-    move |source, colours| {
+    move |source, _colours| {
         if let Some(reason) = embedded_only.filter(|_| !source.starts_with("base64:")) {
             return Err((reason, false));
         }
@@ -129,26 +129,19 @@ fn marker_images(
         if read >= MARKER_READ_BYTES {
             return Err(("past the bytes of images an import reads", false));
         }
-        let mut own = false;
-        marker_image(source, colours, &mut read, &mut own).map_err(|why| (why, own))
+        marker_image(source, &mut read).map(|(image, aspect)| (image, aspect, false)).map_err(|why| (why, false))
     }
 }
 
 /// Reads a raster image or SVG marker's image for the importer: its `base64:` text, or its file's,
-/// within what a picture marker keeps (`symbology::MAX_PICTURE_BYTES` of base64, 2 MiB), an SVG
-/// marker's `param(…)` values set from `colours`, then checked as `layer.marker` checks an image.
-/// With it, its height over its width and whether any value was set; `own_refusal` is set when a
-/// refusal is those colours' alone. Its base64's length is added
+/// within what a picture marker keeps (`symbology::MAX_PICTURE_BYTES` of base64, 2 MiB), checked as `layer.marker` checks an image.
+/// Keep SVG parameters for drawing, so every style can share the same source.
+/// Its base64's length is added
 /// to `read`, or for a file that doesn't read (past the limit, or failing part way) what was read
 /// of it, so the import's bound overshoots by one file at most. Checking it decodes it, within
 /// `render::MARKER_PIXELS` and what the run has left of `render::RUN_MARKER_PIXELS`, as
 /// `layer.marker` does.
-fn marker_image(
-    source: &str,
-    colours: Option<&qgis::SvgColours>,
-    read: &mut usize,
-    own_refusal: &mut bool,
-) -> Result<(String, f32, bool), &'static str> {
+fn marker_image(source: &str, read: &mut usize) -> Result<(String, f32), &'static str> {
     use base64::Engine;
     use rustgis_map::symbology::MAX_PICTURE_BYTES as MARKER_PICTURE_BYTES;
     const TOO_LARGE: &str = "whose image is past 2 MiB of base64";
@@ -184,22 +177,8 @@ fn marker_image(
     if b64.len() > MARKER_PICTURE_BYTES {
         return Err(TOO_LARGE);
     }
-    // An SVG marker's colours go in before the check, so what is checked is what is kept.
-    let set = match colours {
-        Some(colours) => rustgis_render::picture_marker_with_params(&b64, colours).map_err(rustgis_render::MarkerRefusal::whose)?,
-        None => None,
-    };
-    let painted = set.is_some();
-    let b64 = set.unwrap_or(b64);
-    // As `layer.marker` checks one, decoded once for the run, where drawing it finds it.
-    let aspect = rustgis_render::picture_marker_check(&b64).map_err(|why| {
-        // A wider outline is more to draw, past the cap or past what the run has left: that
-        // refusal is these colours' alone.
-        use rustgis_render::MarkerRefusal::{PastRunPixels, TooMuchToDraw};
-        *own_refusal = painted && matches!(why, TooMuchToDraw | PastRunPixels);
-        why.whose()
-    })?;
-    Ok((b64, aspect, painted))
+    let aspect = rustgis_render::picture_marker_check(&b64).map_err(rustgis_render::MarkerRefusal::whose)?;
+    Ok((b64, aspect))
 }
 
 /// The most bytes of a QGIS file read (a `.qgz` can carry data files beside its project).

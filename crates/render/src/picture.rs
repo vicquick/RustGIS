@@ -931,6 +931,51 @@ pub(crate) fn with_params(b64: &str, colours: &SvgColours) -> Result<Option<Stri
     Ok(svg::with_params(text, colours)?.map(|set| engine.encode(set)))
 }
 
+/// Most picture markers and colours [`painted`] keeps the image of: a layer's categories, each in
+/// its colours, come to tens.
+const PAINTED: usize = 4096;
+
+/// Picture marker `p` in symbol `s`'s colours: an SVG that leaves its colours to its marker
+/// (`param(fill)`, `param(outline)`, their opacities and `param(outline-width)`, as QGIS's SVG
+/// markers do) takes `s`'s fill, outline and outline width; any other image is `p`. The painted
+/// image is kept as a picture of its own (a colour is another image) and found again by `p` and
+/// the colours, so a frame reads each SVG once. One the store refuses to keep is drawn as `p`.
+pub(crate) fn painted(p: Picture, s: &rustgis_map::Symbol) -> Picture {
+    type Key = (Picture, [u8; 4], [u8; 4], u32, u32);
+    static TAKES: OnceLock<Mutex<HashMap<Picture, bool>>> = OnceLock::new();
+    static DONE: OnceLock<Mutex<HashMap<Key, Picture>>> = OnceLock::new();
+    if p.is_default() {
+        return p;
+    }
+    let takes = TAKES.get_or_init(Default::default);
+    if takes.lock().ok().and_then(|t| t.get(&p).copied()) == Some(false) {
+        return p;
+    }
+    let rgba = |c: rustgis_map::Rgba| [c.r(), c.g(), c.b(), c.a()];
+    let key: Key = (p, rgba(s.fill), rgba(s.stroke), s.stroke_width.to_bits(), s.size.to_bits());
+    let done = DONE.get_or_init(Default::default);
+    if let Some(found) = done.lock().ok().and_then(|d| d.get(&key).copied()) {
+        return found;
+    }
+    let colours = SvgColours { fill: s.fill, outline: s.stroke, outline_width: s.stroke_width, size: s.size };
+    let set = with_params(p.base64(), &colours).ok().flatten();
+    if let Ok(mut t) = takes.lock()
+        && t.len() < PAINTED
+    {
+        t.insert(p, set.is_some());
+    }
+    let Some(set) = set else { return p };
+    let out = Picture::new(&set);
+    let out = if out.is_default() { p } else { out };
+    if let Ok(mut d) = done.lock() {
+        if d.len() >= PAINTED {
+            d.clear();
+        }
+        d.insert(key, out);
+    }
+    out
+}
+
 /// What a picture marker's image is, from its first bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Format {
@@ -1777,5 +1822,32 @@ mod tests {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 12"><text x="15" y="10" font-size="10" text-anchor="middle" fill="#036">P+R</text></svg>"##,
         );
         assert_eq!((fills, pictures), (1, 0));
+    }
+
+    /// An SVG that leaves its colours to its marker takes the symbol's (as QGIS's SVG markers do);
+    /// one that sets its own, and a PNG, are drawn as they are.
+    #[test]
+    fn an_svg_marker_takes_its_symbols_colours() {
+        use rustgis_map::{Marker, Rgba, Symbol};
+        let symbol = |fill: Rgba| Symbol { fill, stroke: Rgba::new(0, 0, 0, 255), stroke_width: 0.5, size: 10.0, marker: Marker::Circle };
+        let red = |p: Picture| {
+            let mut canvas = Canvas::new(100, 100).unwrap();
+            assert!(draw_marker(&mut canvas, p, 40.0, Transform::from_translate(50.0, 50.0), 1.0));
+            canvas.pixmap().pixel(50, 50).map(|c| (c.red(), c.green(), c.blue()))
+        };
+        let open = Picture::new(&b64(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="param(fill) #000"/></svg>"#,
+        ));
+        let painted_red = painted(open, &symbol(Rgba::new(255, 0, 0, 255)));
+        assert_ne!(painted_red, open);
+        assert_eq!(red(painted_red), Some((255, 0, 0)));
+        // Found again, not painted again.
+        assert_eq!(painted(open, &symbol(Rgba::new(255, 0, 0, 255))), painted_red);
+        let blue = painted(open, &symbol(Rgba::new(0, 0, 255, 255)));
+        assert_eq!(red(blue), Some((0, 0, 255)));
+        let own = Picture::new(&b64(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#0f0"/></svg>"##,
+        ));
+        assert_eq!(painted(own, &symbol(Rgba::new(255, 0, 0, 255))), own);
     }
 }
