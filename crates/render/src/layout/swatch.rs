@@ -43,7 +43,8 @@ pub(super) fn swatch_as(
         return;
     }
     let k = l.size_factor(scale);
-    let plain = if gt == GeometryType::Polyline { strokes.is_empty() } else { fills.is_empty() };
+    let plain =
+        if gt == GeometryType::Polyline { strokes.is_empty() } else { fills.is_empty() && crate::pattern_fill::border(strokes).is_none() };
     if let Some(b) = beneath(l, opacity) {
         // Cast as the map casts them, at the swatch's own scale, and cut with it.
         let (lo, hi) = (x - lead, x + w + gap);
@@ -307,7 +308,7 @@ fn stroke_ink(
 /// whatever its width (a line is stroked at least a hairline, an area's outline at least half a
 /// point); a stacked line's strokes whose shifted ink meets `clip`; a plain area's fill; a stacked
 /// area's fills that draw ([`rustgis_map::fills::FillLayer::draws`]), or its outline with some
-/// alpha and some width. An area's stacked strokes aren't drawn, so they don't count. One that
+/// alpha and some width. A dash pattern does not extend an area's outline. One that
 /// shows none casts no shadow, so [`say_past_row`] has nothing to say of it, and leaves no ink out
 /// when its picture can't be allocated.
 pub(super) fn shows_ink(
@@ -331,7 +332,7 @@ pub(super) fn shows_ink(
             let Some(path) = swatch_line_path(cell, across) else { return false };
             strokes.iter().any(|st| stroke_ink(&pts, &path, s, st, wppp).is_some_and(|b| overlaps(b, clip)))
         }
-        // An area's stacked strokes aren't drawn ([`flat_swatch`], [`stacked_swatch`], as on the map).
+        // An area's outline can take a dash pattern ([`flat_swatch`], [`stacked_swatch`], as on the map).
         _ => {
             let filled = if fills.is_empty() { s.fill.a() > 0 } else { fills.iter().any(|f| f.draws(s.fill)) };
             let outlined = outline && (fills.is_empty() || s.stroke_width > 0.0);
@@ -585,12 +586,12 @@ pub(super) fn stacked_swatch(
                 let under: Vec<_> = under.into_iter().map(|(_, f)| f).collect();
                 let over: Vec<_> = over.into_iter().map(|(_, f)| f).collect();
                 let polys = [vec![ring]];
-                ctx.filled(pm, &polys, s, &under);
+                ctx.area(pm, &polys, s, &under, crate::pattern_fill::border(strokes));
                 if !over.is_empty() {
                     ctx.filled(pm, &polys, &rustgis_map::Symbol { stroke: none, ..*s }, &over);
                 }
             } else {
-                ctx.filled(pm, &[vec![ring]], s, fills);
+                ctx.area(pm, &[vec![ring]], s, fills, crate::pattern_fill::border(strokes));
             }
         }
         false

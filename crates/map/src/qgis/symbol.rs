@@ -529,8 +529,8 @@ fn dashed(style: Option<&str>) -> bool {
 /// A simple line's dash pattern in points: its own (`use_custom_dash`, in its unit), or Qt's for
 /// a named pen style (in line widths, as Qt sizes them). `None` for a solid line, and for a
 /// pattern RustGIS can't draw (noted).
-fn dash(p: &[(String, String)], width: f32, reference: Option<f64>, layer: &str, report: &mut Report) -> Option<Dash> {
-    let style = prop(p, "line_style").unwrap_or("solid");
+fn dash(p: &[(String, String)], key: &str, width: f32, reference: Option<f64>, layer: &str, report: &mut Report) -> Option<Dash> {
+    let style = prop(p, key).unwrap_or("solid");
     let steps: Vec<f32> = if prop(p, "use_custom_dash") == Some("1") {
         let unit = prop(p, "customdash_unit").or(prop(p, SYMBOL_UNIT));
         let parsed: Option<Vec<f64>> = prop(p, "customdash")
@@ -593,6 +593,7 @@ fn brush_hatches(style: &str) -> Option<&'static [(f32, f32)]> {
 
 fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &str, report: &mut Report) -> Converted {
     let none = Rgba::new(0, 0, 0, 0);
+    let mut border = None;
     let (mut fill, mut stroke, mut width) = (None::<Rgba>, None::<Rgba>, 0.0f32);
     // Its fills, bottom first, as QGIS lists its layers; the symbol's fill stays the colour a
     // legend shows (a pattern's as a tint of it).
@@ -644,9 +645,6 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                     }
                 });
                 if prop(p, "outline_style") != Some("no") {
-                    if dashed(prop(p, "outline_style")) {
-                        report.approximated(layer, "dashed polygon outlines, drawn solid");
-                    }
                     let (s, w) = (
                         prop(p, "outline_color").and_then(color).or(stroke),
                         size(p, "outline_width", reference, layer, report).unwrap_or(0.26 * 96.0 / 25.4),
@@ -657,6 +655,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                         if on && shown {
                             outline_over(shown_pass, pass, (stroke, width), (s, w), layer, report);
                         }
+                        border = dash(p, "outline_style", w, reference, layer, report);
                         (stroke, width, shown, outline_pass) = (s, w, on, pass);
                         if on {
                             shown_pass = pass;
@@ -666,9 +665,6 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
             }
             "SimpleLine" => {
                 if prop(p, "line_style") != Some("no") {
-                    if dashed(prop(p, "line_style")) || prop(p, "use_custom_dash") == Some("1") {
-                        report.approximated(layer, "dashed polygon outlines, drawn solid");
-                    }
                     let (s, w) = (
                         prop(p, "line_color").and_then(color).or(stroke),
                         size(p, "line_width", reference, layer, report).unwrap_or(width),
@@ -679,6 +675,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                         if on && shown {
                             outline_over(shown_pass, pass, (stroke, width), (s, w), layer, report);
                         }
+                        border = dash(p, "line_style", w, reference, layer, report);
                         (stroke, width, shown, outline_pass) = (s, w, on, pass);
                         if on {
                             shown_pass = pass;
@@ -815,16 +812,9 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
     let top = stack.iter().enumerate().map(|(i, f)| f.level_at(i)).max().unwrap_or(0);
     // (Whether it shows, an expression's colour or width included, `read` decides.)
     let outline_level = levels.then(|| Outline { pass: outline_pass.unwrap_or(top), top });
-    Converted {
-        symbol,
-        strokes: Vec::new(),
-        rotation: None,
-        by: SymbolBy::default(),
-        sized: None,
-        fills: stack,
-        outline_level,
-        effects: Vec::new(),
-    }
+    // Keep width and colour on the symbol so expressions can still set them.
+    let strokes = border.map(|d| vec![LineStroke { dash: Some(d), ..LineStroke::default() }]).unwrap_or_default();
+    Converted { symbol, strokes, rotation: None, by: SymbolBy::default(), sized: None, fills: stack, outline_level, effects: Vec::new() }
 }
 
 /// A shown polygon outline (at `pass` in levels, its colour and width `now`) over one shown
@@ -1051,7 +1041,7 @@ fn line(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                             _ => LineJoin::Round,
                         },
                         level: pass,
-                        dash: dash(p, width, reference, layer, report),
+                        dash: dash(p, "line_style", width, reference, layer, report),
                         markers: None,
                         arrow: None,
                     }
