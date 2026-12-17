@@ -432,6 +432,17 @@ impl Canvas {
         self.keep(|r| r.drawing.shared_image(pixels, r.ts.pre_concat(transform), opacity, smooth));
     }
 
+    /// Places `drawing` moved by `transform` at `opacity` on a recording canvas, as vectors (an
+    /// SVG picture marker's paths); false, placing nothing, on one that doesn't record or draws
+    /// in bands, where the caller draws its pixels instead.
+    pub(crate) fn draw_vector(&mut self, drawing: Drawing, transform: Transform, opacity: f32) -> bool {
+        if self.rec.is_none() || self.bands.is_some() || !transform.is_finite() {
+            return false;
+        }
+        self.keep(|r| r.drawing.place(drawing, r.ts.pre_concat(transform), opacity, Blend::Normal, None));
+        true
+    }
+
     /// Covers the whole canvas with `color`.
     pub fn fill(&mut self, color: Color) {
         if self.rec.is_none() {
