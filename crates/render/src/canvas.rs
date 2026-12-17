@@ -512,6 +512,16 @@ impl Canvas {
         self.keep(|r| r.drawing.shared_image(pixels, r.ts.pre_concat(transform), opacity, smooth));
     }
 
+    /// Records a single stroke clipped to the polygon, including its holes.
+    pub(crate) fn hatch_lines(&mut self, polygon: &Path, lines: Path, color: Color, width: f32) {
+        self.keep(|r| {
+            let clip = Clip { path: polygon.clone(), rule: FillRule::EvenOdd, transform: r.ts };
+            r.drawing.begin_group(1.0, Blend::Normal, Some(clip));
+            r.drawing.stroke(lines, color, vector::Stroke { width, ..Default::default() }, r.ts);
+            r.drawing.end_group();
+        });
+    }
+
     /// Covers the whole canvas with `color`.
     pub fn fill(&mut self, color: Color) {
         if self.rec.is_none() {

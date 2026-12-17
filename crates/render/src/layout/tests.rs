@@ -10294,7 +10294,15 @@ fn a_legend_scales_a_line_with_its_reference_scale() {
 fn a_recorded_legend_draws_stacked_fills_and_strokes() {
     let (black, red) = (Rgba::rgb(0, 0, 0), Rgba::rgb(255, 0, 0));
     let map = shape_legend_map(GeometryType::Polygon, |l| l.fill_layers = vec![hatch(black, 3.0)]);
-    assert!(inked(&recorded_legend(&map, 200), 1..15, 4..11, black) > 5);
+    // A one-point vector stroke centred on a pixel boundary covers half of each
+    // adjacent row. Check both lines and the clear rows between them.
+    let pm = recorded_legend(&map, 200);
+    for y in [5, 6, 8, 9] {
+        assert_eq!(inked(&pm, 1..15, y..y + 1, Rgba::rgb(128, 128, 128)), 14);
+    }
+    for y in [4, 7, 10] {
+        assert_eq!(inked(&pm, 1..15, y..y + 1, Rgba::rgb(255, 255, 255)), 14);
+    }
     let map = shape_legend_map(GeometryType::Polyline, |l| l.line_strokes = vec![plain_stroke(black, 8.0), plain_stroke(red, 2.0)]);
     let pm = recorded_legend(&map, 200);
     assert!(inked(&pm, 0..16, 0..15, black) > 20 && inked(&pm, 0..16, 0..15, red) > 5);
