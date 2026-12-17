@@ -855,7 +855,9 @@ fn files_of_qgis_1_and_2_read_by_their_old_names() {
     let strokes = roads.line_strokes.as_deref().unwrap();
     assert_eq!((strokes.len(), strokes[0].dash.map(|d| d.steps().to_vec())), (1, Some(vec![8.0, 4.0])));
     let said = |layer: &str, part: &str| report.notes.iter().any(|n| n.layer == layer && n.text.contains(part));
-    assert!(said("land", "dashed polygon outlines"));
+    let rim = land.line_strokes.as_deref().unwrap()[0].dash.unwrap();
+    assert_eq!(rim.steps(), &[4.0 * fill.stroke_width, 2.0 * fill.stroke_width]);
+    assert!(!said("land", "drawn solid"));
     assert!(said("land", "format of QGIS 2"));
 }
 
