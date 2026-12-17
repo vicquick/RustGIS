@@ -2689,12 +2689,9 @@ fn a_painted_svg_markers_refusal_is_its_own_colours() {
     assert_eq!(report.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["SVG markers whose image is too much, drawn as circles"]);
 }
 
-/// A picture draws none of a symbol's colours: an SVG painted in its layer's, whose colours or
-/// outline width a field sets, stays a circle, which takes them. One with its own colours is drawn.
+/// A field can change an SVG marker's paint without replacing its shape.
 #[test]
-fn a_painted_svg_marker_coloured_by_a_field_is_a_circle_that_takes_it() {
-    const CIRCLE: &str =
-        "SVG markers whose colours the style sets, with colours or outline widths from a field or an expression, drawn as circles";
+fn svg_markers_keep_their_picture_when_a_field_sets_the_paint() {
     let by_field = |property: &str| {
         svg_marker("a.svg", "").replace(
             "</layer>",
@@ -2706,13 +2703,13 @@ fn a_painted_svg_marker_coloured_by_a_field_is_a_circle_that_takes_it() {
         )
     };
     for property in ["fillColor", "outlineColor", "outlineWidth"] {
-        for (body, painted) in [(r#"<path fill="param(fill)"/>"#, true), ("<path/>", false)] {
+        for body in [r#"<path fill="param(fill)"/>"#, "<path/>"] {
             let mut report = Report::default();
             let qml = marker_qml("1", &by_field(property));
             let s = super::read_style(&qml, "Pins", "/styles", &mut svg_reader(body), &mut report).unwrap();
             let Some(Renderer::Single(sym)) = &s.renderer else { panic!("{:?}", s.renderer) };
-            assert_eq!(sym.marker == Marker::Circle, painted, "{property} {body}");
-            assert_eq!(report.notes.iter().any(|n| n.text == CIRCLE), painted, "{property} {body}: {:?}", report.notes);
+            assert!(matches!(sym.marker, Marker::Picture(_)), "{property} {body}");
+            assert!(report.notes.is_empty(), "{:?}", report.notes);
         }
     }
     // Marks take no colour from a field whatever their shape: drawn, as it already says.

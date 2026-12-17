@@ -304,18 +304,6 @@ fn convert(sym: Node, reference: Option<f64>, turned: bool, levels: bool, drawn:
         report.skipped(layer, "data-defined colours and outline widths of a marker drawn as marks");
         (by.fill, by.stroke, by.stroke_width) = (None, None, None);
     }
-    // A picture draws none of the symbol's colours, so one painted in its layer's whose colours or
-    // outline width an expression sets stays a circle, which takes them.
-    if (by.fill.is_some() || by.stroke.is_some() || by.stroke_width.is_some())
-        && matches!(out.symbol.marker, Marker::Picture(_))
-        && layers.iter().any(|(l, _)| painted(*l, report))
-    {
-        out.symbol.marker = Marker::Circle;
-        report.approximated(
-            layer,
-            "SVG markers whose colours the style sets, with colours or outline widths from a field or an expression, drawn as circles",
-        );
-    }
     // A line of stacked strokes draws each with its own colour and width.
     if sym.attribute("type") == Some("line") && out.stacked() && (by.stroke.is_some() || by.stroke_width.is_some()) {
         // (A lone arrow is stacked too, and its colour and outline are its fill symbol's: with an
@@ -1437,6 +1425,13 @@ fn marker(layers: &[(Node, Props)], reference: Option<f64>, still: bool, levels:
         };
         let fill = fill.unwrap_or(Rgba::new(0, 0, 0, 0));
         let width = size(p, "outline_width", reference, layer, report).unwrap_or(0.0);
+        // A missing SVG outline is transparent even when a field supplies its width.
+        let (fill, outline, width) = if class == "SvgMarker" && matches!(shape, Marker::Picture(_)) {
+            let c = svg_colours(*l);
+            (c.fill, Some(c.outline), c.outline_width)
+        } else {
+            (fill, outline, width)
+        };
         let angle = prop(p, "angle").and_then(|a| a.trim().parse::<f32>().ok()).filter(|a| a.is_finite()).unwrap_or(0.0);
         let (x, y) = point_offset(p, (sz, sz * aspect), reference, layer, report);
         let drawn_outline = outline.filter(|_| prop(p, "outline_style") != Some("no") && width > 0.0);
@@ -1641,15 +1636,6 @@ fn svg_colours(l: Node) -> SvgColours {
         outline_width: length("outline_width").unwrap_or(0.0),
         size: length("size").unwrap_or(2.0 * 96.0 / 25.4),
     }
-}
-
-/// Whether layer `l` is an SVG marker whose image has its colours set in it.
-fn painted(l: Node, report: &Report) -> bool {
-    if l.attribute("class") != Some("SvgMarker") {
-        return false;
-    }
-    let file = prop(&props(l), "name").map(str::trim).unwrap_or_default().to_string();
-    report.images.contains_key(&(file, Paint::of(Some(&svg_colours(l)))[0]))
 }
 
 /// The setting naming a marker layer `class`'s image file; none for one that shows no file.
