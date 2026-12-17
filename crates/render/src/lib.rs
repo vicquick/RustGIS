@@ -2381,7 +2381,7 @@ pub(crate) fn marker_reach(marker: Marker) -> f32 {
 fn draw_marker(pm: &mut Canvas, x: f32, y: f32, s: &Symbol, opacity: f32, halo: Option<Rgba>, ppp: f32) -> Option<char> {
     let r = (s.size.max(1.0) * ppp) / 2.0;
     if let Marker::Picture(p) = s.marker
-        && picture_marker(pm, p, 2.0 * r, Transform::from_translate(x, y), opacity, halo, true, ppp)
+        && picture_marker(pm, picture::painted(p, s), 2.0 * r, Transform::from_translate(x, y), opacity, halo, true, ppp)
     {
         return None;
     }
@@ -5288,6 +5288,7 @@ fn markers_tilted(map: &Map, markers: &[UprightMarker], view: &View, pm: &mut Ca
         // An image takes the layer's opacity here; a shape has it in its colours. In the fog it
         // fades into it as a shape's colours do.
         if let Marker::Picture(p) = s.marker {
+            let p = picture::painted(p, &s);
             let width = s.size.max(1.0) * ppp;
             let drawn = match picture::marker_aspect(p) {
                 // (A recording canvas keeps vectors, which this blend doesn't make: it draws unfaded.)

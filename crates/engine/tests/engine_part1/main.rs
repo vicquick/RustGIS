@@ -3126,15 +3126,15 @@ fn qgis_svg_markers_draw_their_file_and_saving_requires_svg_markers() {
     // One whose colours the style sets takes the layer's, from the file and embedded.
     let tinted = svg.replace("#c81e1e", "param(fill) #c81e1e");
     let b64 = base64::engine::general_purpose::STANDARD.encode(&tinted);
-    let set = base64::engine::general_purpose::STANDARD.encode(svg.replace("#c81e1e", "#1e963c"));
     for file in ["tinted.svg".to_string(), format!("base64:{b64}")] {
         let colour = r#"<Option name="color" value="30,150,60,255"/></Option></layer>"#;
         std::fs::write(&path, qml(&file).replace("</Option></layer>", colour)).unwrap();
         let mut s = world();
         let r = s.run("style.importQgis", &json!({"layer": "Cities", "path": path.to_string_lossy()})).unwrap();
         assert!(notes(&r).is_empty(), "{:?}", notes(&r));
-        assert_eq!(marker(&s), Marker::Picture(Picture::new(&set)), "{file}");
-        assert!(rustgis_render::picture_marker_draws(Picture::new(&set)));
+        assert_eq!(marker(&s), Marker::Picture(Picture::new(&b64)), "{file}");
+        assert_eq!(s.map().layer_by_name("Cities").unwrap().symbol(0).fill, rustgis_map::Rgba::rgb(30, 150, 60));
+        assert!(rustgis_render::picture_marker_draws(Picture::new(&b64)));
         assert_eq!(serde_json::to_value(&s.project).unwrap()["requires"], json!(["picture-markers", "svg-markers"]));
     }
     let _ = std::fs::remove_dir_all(&dir);
