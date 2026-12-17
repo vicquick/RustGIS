@@ -96,6 +96,9 @@ impl Ctx<'_> {
                     }
                 }
                 pattern => {
+                    if pm.is_recording() && record_hatch(pm, &path, pattern, color, self.ppp, origin) {
+                        continue;
+                    }
                     let Some((tile, t)) = pattern_tile(pattern, color, self.ppp, origin) else { continue };
                     let shader = tiny_skia::Pattern::new(
                         tile.as_ref().as_ref(),
@@ -180,6 +183,47 @@ impl Ctx<'_> {
 /// `v` modulo `m` (positive), as f32: a lattice offset reduced to within one period.
 fn reduce(v: f64, m: f64) -> f32 {
     if m > 0.0 && v.is_finite() { v.rem_euclid(m) as f32 } else { 0.0 }
+}
+
+/// Keep the same lattice as the tile shader. Project the box onto the normal and
+/// tangent so even a long, narrow polygon needs only the lines that cross its box.
+/// Beyond 50 000 lines use the bounded tile, as for other patterns.
+fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> bool {
+    let FillPattern::Hatch { angle, spacing, width, offset } = pattern else { return false };
+    let period = f64::from(spacing * ppp);
+    let width = width * ppp;
+    if !(period.is_finite() && period > 0.0 && width.is_finite() && width > 0.0) {
+        return false;
+    }
+    let rad = -angle.to_radians();
+    let (nx, ny) = (-f64::from(rad.sin()), f64::from(rad.cos()));
+    let phase = f64::from(reduce(origin.0 * nx + origin.1 * ny + f64::from(offset * ppp), period));
+    let b = path.bounds();
+    let (x, y) = (f64::from(b.left()) + f64::from(b.width()) / 2.0, f64::from(b.top()) + f64::from(b.height()) / 2.0);
+    let span = |a: f64, b_: f64| (a.abs() * f64::from(b.width()) + b_.abs() * f64::from(b.height())) / 2.0;
+    let across = x * nx + y * ny;
+    let half = span(nx, ny) + f64::from(width) / 2.0;
+    let first = ((across - half - phase) / period).ceil();
+    let last = ((across + half - phase) / period).floor();
+    if !first.is_finite() || !last.is_finite() || last - first >= 50_000.0 {
+        return false;
+    }
+    let along = x * ny - y * nx;
+    let reach = span(ny, nx) + 1.0;
+    let mut lines = tiny_skia::PathBuilder::new();
+    for i in 0..(last - first + 1.0) as usize {
+        let d = phase + (first + i as f64) * period;
+        let point = |t: f64| ((nx * d + ny * t) as f32, (ny * d - nx * t) as f32);
+        let (a, b) = point(along - reach);
+        let (c, e) = point(along + reach);
+        lines.move_to(a, b);
+        lines.line_to(c, e);
+    }
+    if let Some(lines) = lines.finish() {
+        let c = tiny_skia::Color::from_rgba8(color.r(), color.g(), color.b(), color.a());
+        pm.hatch_lines(path, lines, c, width);
+    }
+    true
 }
 
 /// `pattern`'s tile in `color` at `ppp` pixels a point, and the transform that repeats it with
@@ -515,4 +559,22 @@ mod tests {
         // One that doesn't decode is drawn as a circle in the fill's colour, so it shows as one.
         assert_eq!(dots(image("not an image")), dots(Marker::Circle));
     }
+}
+
+#[test]
+fn recorded_hatch_is_a_clipped_stroke_in_pdf() {
+    let mut canvas = Canvas::recording(100, 100).unwrap();
+    let path = tiny_skia::PathBuilder::from_rect(tiny_skia::Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
+    let hatch = FillPattern::Hatch { angle: 35.0, spacing: 6.0, width: 1.0, offset: 2.0 };
+    assert!(record_hatch(&mut canvas, &path, hatch, Rgba::rgb(20, 40, 60), 1.0, (123.0, -456.0)));
+    let drawing = canvas.into_drawing().unwrap();
+    assert!(drawing.cost() > 0);
+    let pdf = crate::pdf::write(&[crate::pdf::Page::drawing(drawing, 25.0, 25.0)], "Hatch");
+    assert!(pdf.starts_with(b"%PDF"));
+    let objects = crate::pdf::tests::objects(&pdf);
+    assert!(!objects.iter().any(|(dict, _)| dict.contains("/Subtype /Image")));
+    assert!(objects.iter().any(|(_, data)| {
+        let ops = String::from_utf8_lossy(data);
+        ops.contains("W* n") && ops.lines().any(|line| line.trim_end().ends_with('S'))
+    }));
 }
