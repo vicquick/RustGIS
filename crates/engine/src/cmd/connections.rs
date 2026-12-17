@@ -666,6 +666,7 @@ enum ReopenMode {
 #[cfg(not(target_arch = "wasm32"))]
 fn reopen(s: &mut Session, c: &Connection, saved: bool, session: bool, mode: ReopenMode) -> Reopened {
     let Some(key) = crate::connections::database_key(&c.address) else { return Reopened::default() };
+    let catalogue = rustgis_data::source::postgis::Catalogue::default();
     let mut result = Reopened::default();
     let mut refusal = None;
     for layer in s.project.maps.iter_mut().flat_map(|m| m.layers.iter_mut()) {
@@ -698,7 +699,7 @@ fn reopen(s: &mut Session, c: &Connection, saved: bool, session: bool, mode: Reo
             src.allow_reconnect();
         }
         src.clear_error();
-        match src.open() {
+        match src.open_with_catalogue(&catalogue) {
             Ok(()) => result.opened += 1,
             Err(e) => {
                 result.failed += 1;

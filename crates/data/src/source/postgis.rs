@@ -1531,7 +1531,36 @@ pub fn tables(conn: &Conn) -> Result<Vec<Table>> {
 
 /// The table named `name` (`table`, `schema.table`, `…:column`).
 pub fn find_table(conn: &Conn, name: &str) -> Result<Table> {
-    let all = tables(conn)?;
+    named_table(&tables(conn)?, name)
+}
+
+/// One database group's spatial tables, shared only for the duration of a reopen.
+/// A replacement connection always gets its own listing. A failed read is never cached.
+#[derive(Default)]
+pub struct Catalogue(Mutex<Option<(Weak<Conn>, Vec<Table>)>>);
+
+impl Catalogue {
+    /// Resolve a layer on the same connection that will read its rows.
+    pub fn find(&self, conn: &Arc<Conn>, name: &str) -> Result<Table> {
+        self.lookup(conn, name, || tables(conn))
+    }
+
+    fn lookup(&self, conn: &Arc<Conn>, name: &str, list: impl FnOnce() -> Result<Vec<Table>>) -> Result<Table> {
+        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        crate::progress::check()?;
+        if let Some((owner, all)) = slot.as_ref()
+            && owner.ptr_eq(&Arc::downgrade(conn))
+        {
+            return named_table(all, name);
+        }
+        let all = list()?;
+        let found = named_table(&all, name);
+        *slot = Some((Arc::downgrade(conn), all));
+        found
+    }
+}
+
+fn named_table(all: &[Table], name: &str) -> Result<Table> {
     // A name exactly as listed first, then by its parts.
     all.iter()
         .find(|t| t.label().eq_ignore_ascii_case(name))
@@ -3894,6 +3923,30 @@ mod tests {
         let clean = open("clean");
         assert!(!clean.info().notes.iter().any(|n| n.contains("doesn't fix a coordinate system")), "{:?}", clean.info().notes);
         assert_eq!(clean.read_editable(None, 10).map(|e| e.other_srid).ok(), Some(Some(0)));
+    }
+
+    #[test]
+    fn a_reopen_lists_once_per_connection_and_retries_failed_reads() {
+        let connection = || Arc::new(Conn::new(postgres::Config::new(), Tls::Disable, true, false, None));
+        let first = connection();
+        let other = connection();
+        let catalogue = Catalogue::default();
+        let table = |schema: &str| Table {
+            schema: schema.into(),
+            name: "roads".into(),
+            column: "geom".into(),
+            srid: 4326,
+            kind: "LINESTRING".into(),
+            geography: false,
+            several: false,
+        };
+        let failed = || Err(DataError::Format("listing failed".into()));
+        assert!(catalogue.lookup(&first, "roads", failed).is_err());
+        let list = || Ok(vec![table("extra"), table("public")]);
+        assert_eq!(catalogue.lookup(&first, "roads", list).unwrap().schema, "public");
+        assert_eq!(catalogue.lookup(&first, "extra.roads:geom", failed).unwrap().schema, "extra");
+        assert!(catalogue.lookup(&other, "roads", failed).is_err());
+        assert!(Catalogue::default().lookup(&first, "roads", failed).is_err());
     }
 
     #[test]
