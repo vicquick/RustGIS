@@ -114,6 +114,28 @@ const PROJECT: &str = r#"<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTE
 </qgis>"#;
 
 #[test]
+fn attribute_form_notes_count_widgets_without_copying_sources() {
+    let notes = |body: &str| {
+        let xml = PROJECT.replace("<id>land_1</id>", &format!("<id>land_1</id>{body}"));
+        let mut report = Report::default();
+        read_project(&xml, "/maps", &mut report).unwrap();
+        report.notes
+    };
+    let fields = r#"<fieldConfiguration>
+        <field name="a"><editWidget type="ValueRelation"><Option name="LayerSource" value="private-source"/></editWidget></field>
+        <field name="b"><editWidget type="ValueRelation"/></field>
+        <field name="c"><editWidget type="Hidden"/></field></fieldConfiguration><editorlayout>tablayout</editorlayout>"#;
+    let report = notes(fields);
+    assert!(!report.iter().any(|n| n.text.contains("private-source")));
+    let count = |text: &str| report.iter().filter(|n| n.layer == "Land" && n.text == text).map(|n| n.count).sum::<usize>();
+    assert_eq!(count("form choices from another layer"), 2);
+    assert_eq!(count("hidden form fields, left visible"), 1);
+    assert_eq!(count("the custom attribute form layout"), 1);
+    let plain = notes(r#"<fieldConfiguration><field name="a"><editWidget type=""/></field></fieldConfiguration>"#);
+    assert!(!plain.iter().any(|n| n.text.contains("form ")));
+}
+
+#[test]
 fn a_project_reads_into_layers_in_tree_order_with_their_styles() {
     let mut report = Report::default();
     let p = read_project(PROJECT, "/maps", &mut report).unwrap();
