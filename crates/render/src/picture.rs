@@ -941,6 +941,11 @@ const PAINTED: usize = 4096;
 /// image is kept as a picture of its own (a colour is another image) and found again by `p` and
 /// the colours, so a frame reads each SVG once. One the store refuses to keep is drawn as `p`.
 pub(crate) fn painted(p: Picture, s: &rustgis_map::Symbol) -> Picture {
+    painted_mark(p, s.fill, Some((s.stroke, s.stroke_width)), s.size)
+}
+
+/// A stacked point mark or a mark along a line has colours and a size of its own.
+pub(crate) fn painted_mark(p: Picture, fill: rustgis_map::Rgba, outline: Option<(rustgis_map::Rgba, f32)>, size: f32) -> Picture {
     type Key = (Picture, [u8; 4], [u8; 4], u32, u32);
     static TAKES: OnceLock<Mutex<HashMap<Picture, bool>>> = OnceLock::new();
     static DONE: OnceLock<Mutex<HashMap<Key, Picture>>> = OnceLock::new();
@@ -952,12 +957,13 @@ pub(crate) fn painted(p: Picture, s: &rustgis_map::Symbol) -> Picture {
         return p;
     }
     let rgba = |c: rustgis_map::Rgba| [c.r(), c.g(), c.b(), c.a()];
-    let key: Key = (p, rgba(s.fill), rgba(s.stroke), s.stroke_width.to_bits(), s.size.to_bits());
+    let (stroke, width) = outline.unwrap_or((rustgis_map::Rgba::new(0, 0, 0, 0), 0.0));
+    let key: Key = (p, rgba(fill), rgba(stroke), width.to_bits(), size.to_bits());
     let done = DONE.get_or_init(Default::default);
     if let Some(found) = done.lock().ok().and_then(|d| d.get(&key).copied()) {
         return found;
     }
-    let colours = SvgColours { fill: s.fill, outline: s.stroke, outline_width: s.stroke_width, size: s.size };
+    let colours = SvgColours { fill, outline: stroke, outline_width: width, size };
     let set = with_params(p.base64(), &colours).ok().flatten();
     if let Ok(mut t) = takes.lock()
         && t.len() < PAINTED

@@ -136,7 +136,16 @@ pub(crate) fn draw(pm: &mut Canvas, x: f32, y: f32, sym: &Symbol, strokes: &[Lin
         // An image: its halo in the first pass, the image in the second; one that doesn't decode
         // as a circle, below.
         if let LineMark::Marker(rustgis_map::Marker::Picture(p)) = m.shape
-            && crate::picture_marker(pm, p, size.max(ppp), t, 1.0, if ink { None } else { halo }, ink, ppp)
+            && crate::picture_marker(
+                pm,
+                crate::picture::painted_mark(p, m.fill, m.outline, m.size),
+                size.max(ppp),
+                t,
+                1.0,
+                if ink { None } else { halo },
+                ink,
+                ppp,
+            )
         {
             continue;
         }
@@ -222,6 +231,20 @@ mod tests {
     fn mark(shape: Marker, color: Rgba, size: f32, offset: (f32, f32), angle: f32) -> LineStroke {
         let m = LineMarkers { mark: LineMark::Marker(shape), size, offset_along: offset.0, angle, ..LineMarkers::default() };
         LineStroke { color: Some(color), width: Some(0.0), offset: offset.1, markers: Some(m), ..LineStroke::default() }
+    }
+
+    #[test]
+    fn stacked_svg_markers_take_each_marks_fill() {
+        use base64::Engine as _;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="param(fill)"/></svg>"#;
+        let shape = Marker::Picture(rustgis_map::Picture::new(&base64::engine::general_purpose::STANDARD.encode(svg)));
+        let sym = Symbol::default_for(GeometryType::Point, 0);
+        let back = mark(shape, Rgba::rgb(255, 0, 0), 32.0, (0.0, 0.0), 0.0);
+        let front = mark(shape, Rgba::rgb(0, 255, 0), 12.0, (0.0, 0.0), 0.0);
+        let mut pm = Pixmap::new(40, 40).unwrap();
+        crate::canvas::with_canvas(&mut pm, |c| draw(c, 20.0, 20.0, &sym, &[back, front], 0.0, None, 1.0));
+        assert_eq!(pm.pixel(20, 20).unwrap().green(), 255);
+        assert_eq!(pm.pixel(30, 20).unwrap().red(), 255);
     }
 
     #[test]

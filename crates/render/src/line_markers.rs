@@ -293,7 +293,7 @@ pub(crate) enum Pass {
 /// Draws a stroke's marks (`m`) along each of `runs`: in `color`, `width` their outline's or a hash
 /// mark's line's, `offset` points to the right of the line. `ppp` is pixels per point.
 ///
-/// An image marker is drawn as a point's is, whatever the colour, its outline left out; one that
+/// An image marker takes the stroke's colours where its SVG asks for them. An image that
 /// doesn't decode is drawn as a circle. In the [`Pass::Halo`] (a selected line's halo, drawn under
 /// its strokes), an image draws only a frame in its outline's colour, the image itself coming with
 /// the strokes.
@@ -305,7 +305,7 @@ pub(crate) fn draw(pm: &mut Canvas, runs: &[Run], m: &LineMarkers, color: Rgba, 
     if !shows(m, color, width) {
         return false;
     }
-    let picture = drawn_picture(m);
+    let picture = drawn_picture(m).map(|p| crate::picture::painted_mark(p, color, m.outline.map(|c| (c, width)), m.size));
     let outline = m.outline.filter(|c| c.a() > 0 && width > 0.0);
     let hash = matches!(m.mark, LineMark::Hash);
     let size = m.size.max(0.0) * ppp;
@@ -459,6 +459,18 @@ mod tests {
         let outlined = LineStroke { width: Some(20.0), markers: Some(star), ..LineStroke::default() };
         assert!((reach(&[outlined], 1.0) - (6.0 + 40.0)).abs() < 1e-4);
         assert_eq!(reach(&[], 1.0), 0.0);
+    }
+
+    #[test]
+    fn svg_markers_along_a_line_take_its_colour() {
+        use base64::Engine as _;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="param(fill)"/></svg>"#;
+        let shape = Marker::Picture(Picture::new(&base64::engine::general_purpose::STANDARD.encode(svg)));
+        let m = LineMarkers { mark: LineMark::Marker(shape), at: Placements::FIRST, size: 12.0, ..LineMarkers::default() };
+        let mut pm = Canvas::new(40, 40).unwrap();
+        let runs = [run(&[(10.0, 20.0), (30.0, 20.0)])];
+        draw(&mut pm, &runs, &m, Rgba::rgb(0, 0, 255), 1.0, 0.0, 1.0, Pass::Ink);
+        assert_eq!(pm.pixmap().pixel(10, 20).unwrap().blue(), 255);
     }
 
     #[test]
