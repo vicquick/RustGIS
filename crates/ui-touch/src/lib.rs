@@ -1539,6 +1539,74 @@ fn range_of(layer: &rustgis_ui_egui::rustgis_engine::map::Layer, field: &str) ->
     })
 }
 
+/// Whole steps that a finger can choose, without rounding a stored integer through a float.
+/// Leave a partial entry alone. A blank field stays blank until the user moves or taps the slider.
+fn integer_steps((min, max): (f64, f64), text: &str) -> Option<(i32, std::ops::RangeInclusive<i32>)> {
+    let (low, high) = (min.ceil(), max.floor());
+    if !low.is_finite() || !high.is_finite() || low < f64::from(i32::MIN) || high > f64::from(i32::MAX) || low >= high {
+        return None;
+    }
+    let range = low as i32..=high as i32;
+    let value = if text.trim().is_empty() { *range.start() } else { text.trim().parse().ok()? };
+    range.contains(&value).then_some((value, range))
+}
+
+/// Distinguish repeated descriptions in a dropdown without changing what the field stores.
+fn choice_labels(list: &[(String, String)]) -> Vec<String> {
+    let mut counts = std::collections::HashMap::new();
+    for (_, label) in list {
+        *counts.entry(label).or_insert(0_usize) += 1;
+    }
+    list.iter()
+        .map(|(key, label)| {
+            if label.is_empty() {
+                key.clone()
+            } else if counts.get(label).copied().unwrap_or_default() > 1 {
+                format!("{label} ({key})")
+            } else {
+                label.clone()
+            }
+        })
+        .collect()
+}
+
+/// Long lists scroll vertically. Tapping the current choice clears it, as it does on a chip.
+fn dropdown(ui: &mut Ui, field: &str, label: egui::Id, list: &[(String, String)], value: &mut String) {
+    let labels = choice_labels(list);
+    let selected = list.iter().zip(&labels).find(|((key, _), _)| key == value).map_or("—", |(_, label)| label.as_str());
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = TARGET - 8.0;
+        egui::ComboBox::from_id_salt(("touch_capture_list", field))
+            .width(ui.available_width())
+            .selected_text(selected)
+            .truncate()
+            .show_ui(ui, |ui| {
+                for ((key, _), label) in list.iter().zip(&labels) {
+                    let chosen = key == value;
+                    if ui.add(egui::Button::selectable(chosen, label).truncate()).clicked() {
+                        *value = if chosen { String::new() } else { key.clone() };
+                    }
+                }
+            })
+            .response
+            .labelled_by(label);
+    });
+}
+
+/// Keep the text box for an exact value. On a narrow screen the slider gets its own row.
+fn integer_slider(ui: &mut Ui, label: &str, value: &mut String, limits: (f64, f64)) {
+    let Some((mut number, steps)) = integer_steps(limits, value) else { return };
+    ui.scope(|ui| {
+        ui.spacing_mut().slider_width = ui.available_width();
+        ui.spacing_mut().interact_size.y = TARGET;
+        let response = ui.add(egui::Slider::new(&mut number, steps).show_value(false));
+        response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), f64::from(number), label));
+        if response.changed() || response.clicked() {
+            *value = number.to_string();
+        }
+    });
+}
+
 /// A row of chips, one for each of `list` (what is stored, what is shown), scrolled sideways when
 /// it is wider than the sheet. The one whose stored value is `value` is marked; tapping another
 /// makes it the value, and tapping the marked one empties the value, so "nothing chosen" shows
@@ -1892,7 +1960,8 @@ fn capture_fields(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens, target: &Target
             ui.horizontal(|ui| {
                 ui.set_min_height(TARGET);
                 let ink = if needed { t.text } else { t.text_dim };
-                ui.add_sized([110.0, TARGET], egui::Label::new(RichText::new(&label).size(14.0).color(ink)).truncate());
+                let caption = egui::Label::new(RichText::new(&label).size(14.0).color(ink)).truncate();
+                let caption = ui.add_sized([110.0, TARGET], caption);
                 let value = state.values.entry(field.name.clone()).or_default();
                 if let Some(mut list) = list {
                     if !value.is_empty() && !list.iter().any(|(stored, _)| stored == value) {
@@ -1900,6 +1969,8 @@ fn capture_fields(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens, target: &Target
                     }
                     if list.is_empty() {
                         ui.label(RichText::new(tl!("No value fits the others chosen.")).size(13.0).color(t.red));
+                    } else if list.len() > 5 {
+                        dropdown(ui, &field.name, caption.id, &list, value);
                     } else {
                         // A list of values: one is tapped, and tapped again to leave the field empty.
                         chips(ui, t, ("touch_capture_values", &field.name), &list, value);
@@ -1980,6 +2051,14 @@ fn capture_fields(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens, target: &Target
                     }
                 }
             });
+            // Keep the text box for an exact value or clearing it. A contingent list wins over a range.
+            if !chosen_from_list
+                && field.ty == FieldType::Integer
+                && let Some(limits) = ranges.get(i).copied().flatten()
+                && let Some(value) = state.values.get_mut(&field.name)
+            {
+                integer_slider(ui, &label, value, limits);
+            }
             // The calendar, under its field, while it is open and the field is typed into: a field
             // the contingent values narrowed to chips (its toggle gone) closes it.
             if chosen_from_list && state.calendar.as_ref().is_some_and(|(name, _)| name == &field.name) {
@@ -3546,6 +3625,59 @@ mod tests {
         let mark = app.session.notice_mark();
         assert!(add_point(&mut app, id, &state));
         assert!(app.session.notices_since(mark).iter().all(|n| !n.error));
+    }
+
+    #[test]
+    fn touch_form_controls_fit_and_write_the_selected_code_in_both_orientations() {
+        use egui::accesskit::Role;
+        use egui_kittest::kittest::Queryable;
+        let options: Vec<_> = (1..=6).map(|i| (i.to_string(), "Oak".to_owned())).collect();
+        for size in [Vec2::new(360.0, 760.0), Vec2::new(800.0, 360.0)] {
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                |ui, state: &mut (String, String)| {
+                    ui.horizontal(|ui| {
+                        let caption = ui.add_sized([110.0, TARGET], egui::Label::new("Tree"));
+                        dropdown(ui, "tree", caption.id, &options, &mut state.0);
+                    });
+                    integer_slider(ui, "Count", &mut state.1, (0.0, 10.0));
+                },
+                (String::new(), String::new()),
+            );
+            h.run_steps(3);
+            assert!(h.state().1.is_empty());
+            let slider = h.get_by_role(Role::Slider);
+            assert!(slider.rect().right() <= size.x && slider.rect().height() >= TARGET - 1.0);
+            slider.click();
+            h.run_steps(3);
+            assert_eq!(h.state().1, "5");
+            for expected in ["2", ""] {
+                let menu = h.get_by_role_and_label(Role::ComboBox, "Tree");
+                assert!(menu.rect().right() <= size.x);
+                menu.click();
+                h.run_steps(3);
+                h.get_by_label("Oak (2)").click();
+                h.run_steps(3);
+                assert_eq!(h.state().0, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn dropdown_distinguishes_identical_descriptions_by_their_stored_codes() {
+        let list = [("1".into(), "Oak".into()), ("2".into(), "Oak".into()), ("3".into(), "Pine".into()), ("4".into(), String::new())];
+        assert_eq!(choice_labels(&list), ["Oak (1)", "Oak (2)", "Pine", "4"]);
+    }
+
+    #[test]
+    fn integer_slider_keeps_only_steps_in_the_domain_and_leaves_partial_input_alone() {
+        assert_eq!(integer_steps((-1.5, 5.2), ""), Some((-1, -1..=5)));
+        assert_eq!(integer_steps((-1.5, 5.2), " 5 "), Some((5, -1..=5)));
+        for input in ["-", "3.", "6", "NaN", "4294967296"] {
+            assert_eq!(integer_steps((-1.5, 5.2), input), None);
+        }
+        for limits in [(0.1, 1.1), (2.0, 1.0), (0.0, f64::NAN), (0.0, 1e20)] {
+            assert_eq!(integer_steps(limits, ""), None);
+        }
     }
 
     #[test]

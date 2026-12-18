@@ -1406,6 +1406,31 @@ pub struct ProjectLayer {
     pub annotations: Vec<Annotation>,
 }
 
+/// A form can hide a field or offer another layer's values without restricting the
+/// stored data. Never copy a widget's data source or turn it into an edit constraint.
+fn note_form(node: Node, name: &str, report: &mut Report) {
+    if child(node, "editorlayout").and_then(|n| n.text()).is_some_and(|s| matches!(s.trim(), "tablayout" | "uifilelayout")) {
+        report.skipped(name, "the custom attribute form layout");
+    }
+    let Some(fields) = child(node, "fieldConfiguration") else { return };
+    for field in fields.children().filter(|n| n.has_tag_name("field")) {
+        let Some(widget) = child(field, "editWidget") else { continue };
+        let what = match widget.attribute("type").unwrap_or_default().trim() {
+            "" => continue,
+            "Hidden" => "hidden form fields, left visible",
+            "ValueRelation" => "form choices from another layer",
+            "ValueMap" => "form value lists",
+            "Range" => "numeric form controls",
+            "CheckBox" => "form check boxes",
+            "DateTime" => "form date and time settings",
+            "ExternalResource" => "form file pickers",
+            "TextEdit" if !widget.descendants().any(|o| o.has_tag_name("Option") && o.attribute("value") == Some("true")) => continue,
+            _ => "custom form widgets",
+        };
+        report.skipped(name, what);
+    }
+}
+
 /// Reads a QGIS project. `dir` is the folder the project is in, which its relative paths start
 /// from; `images` reads its raster image and SVG markers' images. Notes on what can't be carried over go
 /// to `report`.
@@ -1568,6 +1593,9 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
         let source = source::read(&provider, &datasource, dir);
         let kind = ml.attribute("type").unwrap_or_default().to_string();
         let vector = kind == "vector";
+        if vector {
+            note_form(ml, &name, report);
+        }
         let definition_query = definition_query(&source, &name, "subset string", report);
         if definition_query.is_some()
             && let Source::File { path, subset: Some(q), .. } = &source
