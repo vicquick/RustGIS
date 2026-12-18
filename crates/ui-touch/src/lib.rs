@@ -223,6 +223,7 @@ pub fn chrome(app: &mut RustGisApp, ui: &mut Ui) {
                         0
                     }
                     + usize::from(can_send_field_package(app))
+                    + usize::from(can_review_postgis(app))
                     + copies_rows(&ctx)
                     + usize::from(assistant::setup(app) == assistant::Setup::Missing)
             }
@@ -393,6 +394,19 @@ fn stop_track(app: &mut RustGisApp, ctx: &egui::Context) -> bool {
     track::set_field(ctx, state);
     app.session.notify(tl!("The track is kept and still recorded: Stop tries to add it again."), true);
     false
+}
+
+/// The same review dialog as the ribbon, only for the active writable table. Never offer
+/// another table in its place, or send an offline copy's missing rows as deletions.
+fn can_review_postgis(app: &RustGisApp) -> bool {
+    let s = &app.session;
+    let map = s.map();
+    !cfg!(target_arch = "wasm32")
+        && s.active_layout.is_none()
+        && s.project.field_origin.is_none()
+        && map.offline_area_id.is_none()
+        && !can_send_field_package(app)
+        && s.active_layer.and_then(|id| map.layer(id)).and_then(|l| l.postgis.as_ref()).is_some_and(|pg| pg.writable)
 }
 
 /// Field provenance survives a tab rename. Old field packages can still have just the title. A
@@ -2099,6 +2113,11 @@ fn more(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens) {
             ("new", tl!("New Project"), "project.new"),
         ];
         command_rows(app, ui, t, &project);
+        // Opening the dialog only reviews the edits. Save there is a separate confirmation.
+        if can_review_postgis(app) && row(ui, t, "save", tl!("Save to PostGIS")) {
+            set_sheet(ui.ctx(), Sheet::None);
+            run(app, "ui.dialog", json!({"name": "pgSave"}));
+        }
         // A map opened from a field package goes back as one: its edits and photos, for Bring Back
         // on the computer it came from.
         if can_send_field_package(app) && row(ui, t, "package", tl!("Send Field Package")) {
@@ -2284,6 +2303,38 @@ fn run(app: &mut RustGisApp, command: &str, params: Value) {
 mod tests {
     use super::*;
     use rustgis_ui_egui::rustgis_engine::data::VertexId;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn postgis_review_requires_the_active_writable_table_and_excludes_copies() {
+        use rustgis_ui_egui::rustgis_engine::data::{Dataset, GeometryType};
+        use rustgis_ui_egui::rustgis_engine::map::source::{PostgisEdit, PostgisOrigin};
+        let mut app = RustGisApp::with_sample();
+        let id = app.session.map_mut().add_dataset(Dataset::new("Sites", GeometryType::Point, vec![]));
+        app.session.active_layer = Some(id);
+        assert!(!can_review_postgis(&app));
+        let layer = app.session.map_mut().layer_mut(id).unwrap();
+        layer.postgis = Some(PostgisEdit {
+            origin: PostgisOrigin { database: "postgres:dbname=test".into(), table: "sites".into(), family: None, crs: None },
+            key: "id".into(),
+            srid: 4326,
+            writable: false,
+            condition: None,
+            limit: 100,
+            versions: Default::default(),
+        });
+        assert!(!can_review_postgis(&app));
+        app.session.map_mut().layer_mut(id).unwrap().postgis.as_mut().unwrap().writable = true;
+        assert!(can_review_postgis(&app));
+        frame(&mut app, &egui::Context::default(), Sheet::More);
+        app.run("ui.dialog", json!({"name": "pgSave"})).unwrap();
+        assert_eq!(app.run("pg.pendingEdits", json!({"layer": id})).unwrap()["deletes"], 0);
+        app.session.active_layer = None;
+        assert!(!can_review_postgis(&app));
+        app.session.active_layer = Some(id);
+        app.session.map_mut().offline_area_id = Some("copy".into());
+        assert!(!can_review_postgis(&app));
+    }
 
     /// Draws a frame of the interface for a phone's window with `shown` up.
     fn frame(app: &mut RustGisApp, ctx: &egui::Context, shown: Sheet) {
