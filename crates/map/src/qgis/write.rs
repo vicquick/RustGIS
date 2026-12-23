@@ -1160,11 +1160,20 @@ fn fill_layers(layer: &Layer, s: &Symbol, fills: &[FillLayer], said: &mut Said) 
         let plain = |c: Rgba| vec![("color", color(c)), ("style", "solid".to_string()), ("outline_style", "no".to_string())];
         let (class, props, inner) = match f.pattern {
             FillPattern::Solid => ("SimpleFill", plain(c), None),
-            FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
+            FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash } => {
                 let line = SymbolLayer {
                     class: "SimpleLine",
                     pass: 0,
-                    props: simple_line(&LineStroke { color: Some(c), width: Some(width), cap: LineCap::Butt, ..LineStroke::default() }, s),
+                    props: simple_line(
+                        &LineStroke {
+                            color: Some(c),
+                            width: Some(width),
+                            cap: dash.map_or(LineCap::Butt, |d| d.cap),
+                            dash: dash.map(|d| d.steps),
+                            ..LineStroke::default()
+                        },
+                        s,
+                    ),
                     inner: None,
                     by: Vec::new(),
                     turns: true,

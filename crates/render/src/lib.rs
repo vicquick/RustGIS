@@ -20864,7 +20864,8 @@ mod tests {
         // With blue hatch lines over its fill, the unit's stretch of wall is striped red and blue
         // up its height; off the unit, the walls stay plain.
         let blue = Rgba::rgb(20, 40, 230);
-        let hatch = rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false };
+        let hatch =
+            rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false, dash: None };
         if let Some(l) = m.layers.iter_mut().find(|l| l.name == "geo") {
             l.fill_layers = vec![
                 rustgis_map::fills::FillLayer { level: None, color: None, pattern: rustgis_map::fills::FillPattern::Solid },
@@ -23455,7 +23456,7 @@ mod tests {
         let camera = Camera { center: c, res, bearing: 0.0, pitch: 0.0 };
         let view = View { width: 200.0, height: 200.0, pixels_per_point: 1.0, camera, sky: false };
         let mut shifts = |by_feature: bool| {
-            let pattern = FillPattern::Hatch { angle: 0.0, spacing: 8.0, width: 1.0, offset: 0.0, by_feature };
+            let pattern = FillPattern::Hatch { angle: 0.0, spacing: 8.0, width: 1.0, offset: 0.0, by_feature, dash: None };
             m.layer_mut(id).unwrap().fill_layers = vec![FillLayer { level: None, color: Some(Rgba::rgb(255, 0, 0)), pattern }];
             let r = render(&mut m, &view).unwrap();
             // Where the lines lie within a spacing: the ink-weighted angle down a column.
@@ -23475,6 +23476,37 @@ mod tests {
         let (map, feature) = (shifts(false), shifts(true));
         assert!(!(0.2..=7.8).contains(&map), "one lattice across the map: {map}");
         assert!((feature - 3.0).abs() < 0.2, "each part's lines start at its own edge: {feature}");
+    }
+
+    #[test]
+    fn a_dashed_hatch_starts_its_dashes_at_each_parts_own_edge() {
+        use rustgis_map::fills::{FillLayer, FillPattern, HatchDash};
+        let mut m = Map::new("m");
+        m.basemap = rustgis_map::Basemap::Blank;
+        let mut d = Dataset::new("parts", GeometryType::Polygon, vec![Field::new("n", FieldType::Text)]);
+        let (c, res) = (lonlat_to_merc(Coord::new(0.0, 0.0)), 1500.0);
+        let at = |x: f64, y: f64| rustgis_geom::merc_to_lonlat(Coord::new(c.x + (x - 100.0) * res, c.y - (y - 100.0) * res));
+        let square = |x: f64, y: f64| vec![vec![at(x, y), at(x + 60.0, y), at(x + 60.0, y + 50.0), at(x, y + 50.0), at(x, y)]];
+        d.push(Some(Geometry::Polygon(vec![square(20.0, 60.0), square(113.0, 60.0)])), vec![Value::Text("a".into())]);
+        let id = m.add_dataset(d);
+        let camera = Camera { center: c, res, bearing: 0.0, pitch: 0.0 };
+        let view = View { width: 200.0, height: 200.0, pixels_per_point: 1.0, camera, sky: false };
+        let dash = HatchDash { steps: rustgis_map::symbology::Dash::new(&[10.0, 10.0]).unwrap(), cap: rustgis_map::LineCap::Butt };
+        let mut ink = |dash| {
+            let pattern = FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 6.0, offset: 0.0, by_feature: true, dash };
+            m.layer_mut(id).unwrap().fill_layers = vec![FillLayer { level: None, color: Some(Rgba::rgb(255, 0, 0)), pattern }];
+            let r = render(&mut m, &view).unwrap();
+            // The columns inked along the middle of each part, from its left edge.
+            [20u32, 113].map(|x0| {
+                (0..60).map(|x| r.pixmap.pixel(x0 + x, 85).unwrap()).map(|p| p.red() > 128 && p.green() < 128).collect::<Vec<bool>>()
+            })
+        };
+        let [a, b] = ink(Some(dash));
+        // Each line starts its width (6) before the part: 4 more of its dash, 10 off, 10 on.
+        let expected: Vec<bool> = (0..60).map(|x| (x + 6) % 20 < 10).collect();
+        let wrong = |v: &[bool]| v.iter().zip(&expected).skip(1).take(58).filter(|(a, b)| a != b).count();
+        assert!(wrong(&a) <= 6 && wrong(&b) <= 6, "{a:?}\n{b:?}");
+        assert!(ink(None).iter().all(|v| v[1..59].iter().all(|x| *x)), "solid without");
     }
 
     #[test]
@@ -23503,7 +23535,11 @@ mod tests {
         // Hatched: red lines 6 points apart across the square's light fill, nothing outside it.
         m.layer_mut(id).unwrap().fill_layers = vec![
             FillLayer { level: None, color: Some(Rgba::rgb(240, 240, 240)), pattern: FillPattern::Solid },
-            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false } },
+            FillLayer {
+                level: None,
+                color: Some(red),
+                pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false, dash: None },
+            },
         ];
         let r = render(&mut m, &view).unwrap();
         let rows: Vec<u32> = (60..140).filter(|&y| rgb(&r, 100, y).0 > 200 && rgb(&r, 100, y).1 < 120).collect();
@@ -23879,7 +23915,7 @@ mod tests {
         l.fill_layers = vec![FillLayer {
             level: None,
             color: Some(red),
-            pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false },
+            pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false, dash: None },
         }];
         let starts = |r: &Rendered| -> Vec<u32> {
             let red_at = |y: u32| r.pixmap.pixel(100, y).is_some_and(|p| p.red() > 200 && p.green() < 120);

@@ -31,9 +31,17 @@ fn pattern_json(f: &FillLayer) -> Value {
     let color = f.color.map(|c| c.hex());
     match f.pattern {
         FillPattern::Solid => json!({"color": color, "pattern": "solid"}),
-        FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
+        FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash } => {
             let anchor = if by_feature { "feature" } else { "map" };
-            json!({"color": color, "pattern": "hatch", "angle": angle, "spacing": spacing, "width": width, "offset": offset, "anchor": anchor})
+            let mut o = json!({
+                "color": color, "pattern": "hatch", "angle": angle, "spacing": spacing, "width": width, "offset": offset, "anchor": anchor,
+            });
+            // Its dashes (from a QGIS line pattern), sent again with every change so the fill keeps them.
+            if let Some(d) = dash {
+                o["dash"] = json!(d.steps.steps());
+                o["cap"] = json!(d.cap.code());
+            }
+            o
         }
         FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
             let mut o = json!({
@@ -465,9 +473,9 @@ pub(crate) fn fills_editor(app: &mut RustGisApp, ui: &mut Ui, l: &Layer, t: &Tok
                         }
                         ui.end_row();
                     }
-                    FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
+                    FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash } => {
                         let hatch = |angle, spacing, width, offset| FillLayer {
-                            pattern: FillPattern::Hatch { angle, spacing, width, offset, by_feature },
+                            pattern: FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash },
                             ..f
                         };
                         if let Some(a) = number(app, ui, "Angle", angle, 0.0..=360.0, Unit::Other("°")) {

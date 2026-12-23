@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::Symbol;
-use crate::fills::{FillLayer, FillPattern};
+use crate::fills::{FillLayer, FillPattern, HatchDash};
 use crate::layout::TextAlign;
 use crate::symbology::{Dash, Glyph, LabelClass, LineCap, LineJoin, LineStroke, MIN_MARKER_SIZE, Marker};
 use rustgis_data::GeometryType;
@@ -155,9 +155,11 @@ fn stacked_strokes_in_levels_read_back_as_written() {
 fn graduated_polygons_with_stacked_fills_read_back_as_written() {
     let mut l = layer(GeometryType::Polygon);
     let sym = |c: Rgba| Symbol { fill: c, stroke: Rgba::rgb(20, 20, 20), stroke_width: 1.0, size: 0.0, marker: Marker::Circle };
+    let dash = HatchDash { steps: Dash::new(&[4.0, 2.0]).unwrap(), cap: LineCap::Round };
+    let hatch = FillPattern::Hatch { angle: 30.0, spacing: 8.0, width: 1.5, offset: 0.0, by_feature: false, dash: Some(dash) };
     let fills = vec![
         FillLayer { color: Some(Rgba::rgb(230, 230, 200)), pattern: FillPattern::Solid, level: Some(0) },
-        FillLayer { color: Some(Rgba::rgb(0, 0, 200)), level: Some(1), ..FillLayer::hatch(30.0, 8.0, 1.5) },
+        FillLayer { color: Some(Rgba::rgb(0, 0, 200)), level: Some(1), pattern: hatch },
         FillLayer {
             color: Some(Rgba::rgb(200, 0, 0)),
             level: Some(2),
@@ -209,8 +211,9 @@ fn graduated_polygons_with_stacked_fills_read_back_as_written() {
     let got = class_fills.get(&1).unwrap_or_else(|| panic!("{class_fills:?}"));
     assert_eq!(got.len(), 3, "{got:?}");
     assert_eq!((got[0].color, got[0].pattern, got[0].level), (fills[0].color, FillPattern::Solid, Some(0)));
-    let FillPattern::Hatch { angle, spacing, width, .. } = got[1].pattern else { panic!("{got:?}") };
+    let FillPattern::Hatch { angle, spacing, width, dash: Some(dash), .. } = got[1].pattern else { panic!("{got:?}") };
     assert!(close(angle, 30.0) && close(spacing, 8.0) && close(width, 1.5) && got[1].color == fills[1].color && got[1].level == Some(1));
+    assert!(dash.cap == LineCap::Round && dash.steps.steps().iter().zip([4.0, 2.0]).all(|(a, b)| close(*a, b)), "{dash:?}");
     let FillPattern::Dots { marker, size, spacing, displacement, .. } = got[2].pattern else { panic!("{got:?}") };
     assert!(marker == Marker::Triangle && close(size, 5.0) && close(spacing[1], 24.0) && close(displacement[0], 10.0), "{got:?}");
     assert_eq!((back.stroke_levels, back.fill_outline_level), (true, Some(5)));

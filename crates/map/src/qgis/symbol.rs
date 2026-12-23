@@ -7,7 +7,7 @@ use roxmltree::Node;
 
 use super::{NoteKind, ReadImage, Report, SvgColours, color, data_defined_on, has_effect, points, prop, props, signed_points};
 use crate::Rgba;
-use crate::fills::{FillLayer, FillPattern, GradientPoint, GradientShape, Spread, Stop, Stops};
+use crate::fills::{FillLayer, FillPattern, GradientPoint, GradientShape, HatchDash, Spread, Stop, Stops};
 use crate::symbol_by::{MAX_SIZE, SizeBy, SizeScaling, SymbolBy};
 use crate::symbology::{
     ArrowHalf, ArrowHeads, Dash, Glyph, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_ARROW_SIZE, MAX_DASH_STEPS,
@@ -705,10 +705,10 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                 // A hatch for each of the line's strokes, bottom first (a cased line hatches with
                 // its casing under its core); a line of one stroke is its symbol's line.
                 let base = sub.as_ref().map(|s| s.symbol);
-                let lines: Vec<(Option<Rgba>, Option<f32>)> = match sub.as_ref().map(|s| s.strokes.as_slice()) {
+                let lines: Vec<(Option<Rgba>, Option<f32>, Option<HatchDash>)> = match sub.as_ref().map(|s| s.strokes.as_slice()) {
                     Some(strokes) if !strokes.is_empty() => {
-                        if strokes.iter().any(|st| st.dash.is_some() || st.markers.is_some()) {
-                            report.approximated(layer, "dashed and marker lines in line pattern fills, drawn solid");
+                        if strokes.iter().any(|st| st.markers.is_some()) {
+                            report.approximated(layer, "marker lines in line pattern fills, drawn solid");
                         }
                         if strokes.iter().any(|st| st.arrow.is_some()) {
                             report.lost(
@@ -722,14 +722,21 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                             );
                         }
                         // An arrow's hatch: its body, filled in its colour (its stroke's width is its outline's).
-                        strokes.iter().map(|st| (st.color, st.arrow.map(|a| a.start_width.max(a.end_width)).or(st.width))).collect()
+                        strokes
+                            .iter()
+                            .map(|st| {
+                                let dash = st.dash.filter(|_| st.arrow.is_none() && st.markers.is_none());
+                                let dash = dash.map(|steps| HatchDash { steps, cap: st.cap });
+                                (st.color, st.arrow.map(|a| a.start_width.max(a.end_width)).or(st.width), dash)
+                            })
+                            .collect()
                     }
-                    _ => vec![(None, None)],
+                    _ => vec![(None, None, None)],
                 };
-                for (c, w) in lines {
+                for (c, w, dash) in lines {
                     let c = c.or_else(|| base.map(|s| s.stroke)).or_else(|| prop(p, "color").and_then(color)).unwrap_or(Rgba::rgb(0, 0, 0));
                     let w = w.or_else(|| base.map(|s| s.stroke_width)).unwrap_or(0.26 * 96.0 / 25.4);
-                    let pattern = FillPattern::Hatch { angle, spacing, width: w, offset: shift, by_feature };
+                    let pattern = FillPattern::Hatch { angle, spacing, width: w, offset: shift, by_feature, dash };
                     stack.push(FillLayer { level: None, color: Some(c), pattern }.clamped());
                     fill = Some(tint(c));
                 }

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::color::Rgba;
-use crate::symbology::Marker;
+use crate::symbology::{Dash, LineCap, Marker};
 
 /// The most fills one polygon symbol stacks.
 pub const MAX_FILLS: usize = 8;
@@ -118,6 +118,9 @@ pub enum FillPattern {
         /// feature") instead of running on from polygon to polygon across the map.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         by_feature: bool,
+        /// The lines' dashes, each line's first at the edge the lines start from; none: solid.
+        #[serde(default, deserialize_with = "de_hatch_dash", skip_serializing_if = "Option::is_none")]
+        dash: Option<HatchDash>,
     },
     /// Markers `size` points across on a grid `spacing` points apart (across, down), every other
     /// row shifted `displacement[0]` across and every other column `displacement[1]` down (QGIS's
@@ -181,6 +184,25 @@ pub enum FillPattern {
         #[serde(default)]
         ignore_rings: bool,
     },
+}
+
+/// The dashes of a hatch's lines: their lengths and their ends.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct HatchDash {
+    pub steps: Dash,
+    pub cap: LineCap,
+}
+
+/// Reads a hatch's dashes brought into range, as a stroke's are; steps without length are none.
+fn de_hatch_dash<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<HatchDash>, D::Error> {
+    #[derive(Deserialize)]
+    struct Raw {
+        #[serde(default, deserialize_with = "crate::symbology::de_dash")]
+        steps: Option<Dash>,
+        #[serde(default)]
+        cap: LineCap,
+    }
+    Ok(Option::<Raw>::deserialize(d)?.and_then(|r| Some(HatchDash { steps: r.steps?, cap: r.cap })))
 }
 
 /// How a gradient runs from its first colour to its second.
@@ -377,7 +399,12 @@ fn within(v: f32, lo: f32, hi: f32, none: f32) -> f32 {
 impl FillLayer {
     /// A fill in the feature's colour, hatched `angle` degrees `spacing` points apart.
     pub fn hatch(angle: f32, spacing: f32, width: f32) -> FillLayer {
-        FillLayer { level: None, color: None, pattern: FillPattern::Hatch { angle, spacing, width, offset: 0.0, by_feature: false } }.clamped()
+        FillLayer {
+            level: None,
+            color: None,
+            pattern: FillPattern::Hatch { angle, spacing, width, offset: 0.0, by_feature: false, dash: None },
+        }
+        .clamped()
     }
 
     /// The level it draws at as the `i`th fill of its stack (see [`FillLayer::level`]).
@@ -391,12 +418,13 @@ impl FillLayer {
     pub fn clamped(self) -> FillLayer {
         let pattern = match self.pattern {
             FillPattern::Solid => FillPattern::Solid,
-            FillPattern::Hatch { angle, spacing, width, offset, by_feature } => FillPattern::Hatch {
+            FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash } => FillPattern::Hatch {
                 angle: if angle.is_finite() { angle.rem_euclid(360.0) } else { 0.0 },
                 spacing: within(spacing, *PATTERN_SPACING.start(), *PATTERN_SPACING.end(), hatch_spacing()),
                 width: within(width, 0.0, MAX_HATCH_WIDTH, hatch_width()),
                 offset: within(offset, -MAX_PATTERN_OFFSET, MAX_PATTERN_OFFSET, 0.0),
                 by_feature,
+                dash,
             },
             FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
                 let spacing = spacing.map(|s| within(s, *PATTERN_SPACING.start(), *PATTERN_SPACING.end(), dot_spacing()[0]));
@@ -534,7 +562,10 @@ mod tests {
         ]);
         let read = fills_of(crafted);
         assert_eq!(read.len(), 2, "{read:?}");
-        assert_eq!(read[0].pattern, FillPattern::Hatch { angle: 270.0, spacing: 500.0, width: 0.0, offset: -MAX_PATTERN_OFFSET, by_feature: false });
+        assert_eq!(
+            read[0].pattern,
+            FillPattern::Hatch { angle: 270.0, spacing: 500.0, width: 0.0, offset: -MAX_PATTERN_OFFSET, by_feature: false, dash: None }
+        );
         let FillPattern::Dots { size, spacing, displacement, offset, .. } = read[1].pattern else { panic!("{read:?}") };
         assert_eq!((size, spacing, offset), (MAX_DOT_SIZE, [1.0, 500.0], [MAX_PATTERN_OFFSET, 0.0]));
         assert_eq!(displacement, [0.0, 499.0], "within a cell");

@@ -917,8 +917,12 @@ fn unit_paint(fill: Rgba, fills: &[FillLayer], walls: Rgba) -> (Rgba, Vec<(FillP
 /// `pattern` with its sizes, spacings and shifts `k` times as large.
 fn grown(pattern: FillPattern, k: f32) -> FillPattern {
     match pattern {
-        FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
-            FillPattern::Hatch { angle, spacing: spacing * k, width: width * k, offset: offset * k, by_feature }
+        FillPattern::Hatch { angle, spacing, width, offset, by_feature, dash } => {
+            let dash = dash.and_then(|d| {
+                let steps: Vec<f32> = d.steps.steps().iter().map(|s| (s * k).min(rustgis_map::symbology::MAX_DASH_STEP)).collect();
+                Some(rustgis_map::fills::HatchDash { steps: rustgis_map::symbology::Dash::new(&steps)?, ..d })
+            });
+            FillPattern::Hatch { angle, spacing: spacing * k, width: width * k, offset: offset * k, by_feature, dash }
         }
         FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => FillPattern::Dots {
             marker,
@@ -3060,7 +3064,7 @@ mod tests {
         assert_eq!(runs(&m, &b, 10_000.0, &Default::default())[0].len(), 2);
         // A hatch over the layer's fill is in every run under a polygon; with a reference scale
         // twice the map's, at twice its size, as on the ground.
-        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 1.0, offset: 0.5, by_feature: false };
+        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 1.0, offset: 0.5, by_feature: false, dash: None };
         m.layers[0].fill_layers = vec![
             FillLayer { level: None, color: None, pattern: FillPattern::Solid },
             FillLayer { level: None, color: None, pattern: hatch },
@@ -3069,7 +3073,7 @@ mod tests {
         assert_eq!(runs(&m, &b, 10_000.0, &Default::default())[0][0].patterns, vec![(hatch, ink)]);
         assert!(runs(&m, &b, 10_000.0, &Default::default())[0][1].patterns.is_empty(), "off every polygon, none");
         m.layers[0].reference_scale = Some(20_000.0);
-        let big = FillPattern::Hatch { angle: 0.0, spacing: 8.0, width: 2.0, offset: 1.0, by_feature: false };
+        let big = FillPattern::Hatch { angle: 0.0, spacing: 8.0, width: 2.0, offset: 1.0, by_feature: false, dash: None };
         assert_eq!(runs(&m, &b, 10_000.0, &Default::default())[0][0].patterns, vec![(big, ink)]);
         m.layers[0].reference_scale = None;
         // A hatch drawn on the walls says nothing (#2639)...
@@ -3123,13 +3127,13 @@ mod tests {
         let ink = |pm: &Pixmap, x: u32| pm.pixel(x, 10).unwrap().alpha();
         // A line 10 px wide centred at x 0, outside the stretch at 1–4 across: its stroke still
         // covers the stretch.
-        let wide = FillPattern::Hatch { angle: 90.0, spacing: 20.0, width: 10.0, offset: 0.0, by_feature: false };
+        let wide = FillPattern::Hatch { angle: 90.0, spacing: 20.0, width: 10.0, offset: 0.0, by_feature: false, dash: None };
         draw_patterns(&mut pm, &mask, &[(wide, blue)], ((1.0, 4.0), (0.0, 20.0)), (1.0, 1.0), |c| c, at);
         assert!(ink(&pm, 2) > 200 && ink(&pm, 8) == 0);
         // Lines 1 px apart over a stretch a million wide: too many; the ink as one colour, a
         // quarter of blue for lines a quarter as wide as their spacing.
         let mut pm = Pixmap::new(20, 20).unwrap();
-        let fine = FillPattern::Hatch { angle: 0.0, spacing: 1.0, width: 0.25, offset: 0.0, by_feature: false };
+        let fine = FillPattern::Hatch { angle: 0.0, spacing: 1.0, width: 0.25, offset: 0.0, by_feature: false, dash: None };
         draw_patterns(&mut pm, &mask, &[(fine, blue)], ((0.0, 1e6), (0.0, 1e6)), (1.0, 1.0), |c| c, at);
         assert!((i32::from(ink(&pm, 10)) - 64).abs() <= 2, "{}", ink(&pm, 10));
         // So does an outline-only dot pattern, its outline toned as its fill is: in full fog
@@ -3163,7 +3167,7 @@ mod tests {
         // leaves the view, not left off.
         let mut pm = Pixmap::new(20, 20).unwrap();
         let near = |x: f64, up: f64| (up <= 15.0).then_some((x, 20.0 - up));
-        let upright = FillPattern::Hatch { angle: 90.0, spacing: 20.0, width: 2.0, offset: 10.0, by_feature: false };
+        let upright = FillPattern::Hatch { angle: 90.0, spacing: 20.0, width: 2.0, offset: 10.0, by_feature: false, dash: None };
         draw_patterns(&mut pm, &mask, &[(upright, blue)], ((0.0, 20.0), (0.0, 20.0)), (1.0, 1.0), |c| c, near);
         assert!(ink(&pm, 10) > 200, "drawn");
         assert_eq!(pm.pixel(10, 2).unwrap().alpha(), 0, "not past the view");
@@ -3184,7 +3188,7 @@ mod tests {
         let hatch = FillLayer {
             level: None,
             color: Some(Rgba::rgb(0, 0, 255)),
-            pattern: FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 1.0, offset: 0.0, by_feature: false },
+            pattern: FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 1.0, offset: 0.0, by_feature: false, dash: None },
         };
         let solid = |c| FillLayer { level: None, color: c, pattern: FillPattern::Solid };
         assert_eq!(unit_color(red, &[solid(Some(Rgba::rgb(0, 128, 0))), solid(None), hatch], walls), red);
@@ -3210,8 +3214,11 @@ mod tests {
         assert_eq!(unit_paint(red, &stack, walls), (red, vec![(hatch.pattern, blue), (dots.pattern, red)]));
         assert_eq!(unit_paint(red, &[hatch], walls), (walls, vec![(hatch.pattern, blue)]));
         // A pattern that draws nothing (no width) is left off too.
-        let bare =
-            FillLayer { level: None, color: Some(blue), pattern: FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 0.0, offset: 0.0, by_feature: false } };
+        let bare = FillLayer {
+            level: None,
+            color: Some(blue),
+            pattern: FillPattern::Hatch { angle: 0.0, spacing: 4.0, width: 0.0, offset: 0.0, by_feature: false, dash: None },
+        };
         assert_eq!(unit_paint(red, &[bare], walls), (walls, Vec::new()));
     }
 
@@ -3252,7 +3259,7 @@ mod tests {
         let hatch = |angle, level| FillLayer {
             level: Some(level),
             color: Some(blue),
-            pattern: FillPattern::Hatch { angle, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false },
+            pattern: FillPattern::Hatch { angle, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false, dash: None },
         };
         layer(&mut m, true, vec![hatch(0.0, 9), solid(red, 2), hatch(45.0, 8), hatch(90.0, 1)]);
         let patterns = runs(&m, &b, 10_000.0, &env)[0][0].patterns.iter().map(|p| p.0).collect::<Vec<_>>();
@@ -3276,7 +3283,7 @@ mod tests {
 
     #[test]
     fn a_pattern_round_a_round_blocks_wall_holds_whole_periods_so_it_meets_itself_at_the_east_point() {
-        let hatch = |angle| FillPattern::Hatch { angle, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false };
+        let hatch = |angle| FillPattern::Hatch { angle, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false, dash: None };
         // At 30° the lines repeat every 12 px across: 1000 px round holds 83 of them, shrunk by 0.4%.
         let f = closing(hatch(30.0), 1000.0);
         assert!(((1000.0 * f / 12.0) - 83.0).abs() < 1e-9 && (f - 1.0).abs() < 0.01, "{f}");
@@ -4365,7 +4372,7 @@ mod tests {
         // the band, solid only, says it leaves it off; under an opaque solid it can't be seen, and
         // nothing is said.
         let red = Rgba::rgb(220, 30, 30);
-        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false };
+        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false, dash: None };
         let said_with = |solid: Rgba| {
             let (mut m, b, g, _) = block_under_soils(&[([-3000.0, -1500.0, 3000.0, 0.0], "argissolo", red)], 30.0);
             if let Some(l) = m.layers.iter_mut().find(|l| l.name == "solos") {
@@ -4476,7 +4483,7 @@ mod tests {
         // off the band, said with how many.
         let red = Rgba::rgb(220, 30, 30);
         let (mut m, b, g, res) = block_under_soils(&[([-3000.0, -1500.0, 3000.0, 0.0], "argissolo", red)], 150.0);
-        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false };
+        let hatch = FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false, dash: None };
         if let Some(l) = m.layers.iter_mut().find(|l| l.name == "solos") {
             l.fill_layers = vec![
                 FillLayer { level: None, color: None, pattern: FillPattern::Solid },

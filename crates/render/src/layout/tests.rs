@@ -10044,7 +10044,7 @@ fn hatch(color: Rgba, spacing: f32) -> rustgis_map::fills::FillLayer {
     rustgis_map::fills::FillLayer {
         level: None,
         color: Some(color),
-        pattern: rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing, width: 1.0, offset: 0.0, by_feature: false },
+        pattern: rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing, width: 1.0, offset: 0.0, by_feature: false, dash: None },
     }
 }
 

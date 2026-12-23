@@ -506,7 +506,7 @@ Each layer keeps its look:
   is the plain marker, at level 0, and the import says so); a marker angle taken from a
   field (`"field"` or `- "field"`) as the layer's rotation field; a fill symbol of several layers
   as stacked fills, its brush patterns (horizontal, vertical, diagonal, cross) and line pattern
-  fills as hatch lines, point pattern fills as markers on their grid, gradient and shapeburst
+  fills as hatch lines (dashed where the pattern's line is), point pattern fills as markers on their grid, gradient and shapeburst
   fills with their colours or colour ramp, and the fills not drawn yet (dense brushes, SVG, raster
   and random fills as a tint of their colour). In symbol levels, a fill symbol's layers keep their
   rendering passes as their fills' levels, and its outline's pass as the layer's outline level

@@ -2210,7 +2210,7 @@ fn fill_layers_stack_and_survive_save_and_undo() {
     let got = |s: &Session| s.map().layer_by_name("Countries").unwrap().fill_layers.clone();
     let f = got(&s);
     assert_eq!(f[0], FillLayer { level: None, color: Some(Rgba::rgb(0xE8, 0xF0, 0xD0)), pattern: FillPattern::Solid });
-    assert_eq!(f[1].pattern, FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 0.75, offset: 0.0, by_feature: false });
+    assert_eq!(f[1].pattern, FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 0.75, offset: 0.0, by_feature: false, dash: None });
     let FillPattern::Dots { marker, spacing, outline, .. } = f[2].pattern else { panic!("{f:?}") };
     assert_eq!((marker, spacing, outline, f[2].color), (rustgis_map::Marker::Square, [8.0, 6.0], Some(Rgba::rgb(0, 0, 0)), None));
     // Kept with the project, and undone.
@@ -2223,8 +2223,17 @@ fn fill_layers_stack_and_survive_save_and_undo() {
     s.run("layer.fillLayers", &json!({"layer": "Countries", "fills": [{"pattern": "hatch", "spacing": 1e300, "width": -4, "angle": -45}, {"pattern": "dots", "spacing": 1e9}]}))
         .unwrap();
     let f = got(&s);
-    assert_eq!(f[0].pattern, FillPattern::Hatch { angle: 315.0, spacing: 500.0, width: 0.0, offset: 0.0, by_feature: false });
+    assert_eq!(f[0].pattern, FillPattern::Hatch { angle: 315.0, spacing: 500.0, width: 0.0, offset: 0.0, by_feature: false, dash: None });
     assert!(matches!(f[1].pattern, FillPattern::Dots { spacing: [500.0, 500.0], .. }), "{f:?}");
+    // A hatch's dashes and their ends, kept with the project; a pattern of no length is refused.
+    let dashed = |dash: Value| json!({"layer": "Countries", "fills": [{"pattern": "hatch", "dash": dash, "cap": "flat"}]});
+    s.run("layer.fillLayers", &dashed(json!([4, 2]))).unwrap();
+    let f = got(&s);
+    let FillPattern::Hatch { dash: Some(d), .. } = f[0].pattern else { panic!("{f:?}") };
+    assert_eq!((d.steps.steps(), d.cap), (&[4.0f32, 2.0][..], rustgis_map::LineCap::Butt));
+    let reopened = new_session(serde_json::from_str(&serde_json::to_string(&s.project).unwrap()).unwrap());
+    assert_eq!(got(&reopened), f);
+    assert!(s.run("layer.fillLayers", &dashed(json!([0, 0]))).is_err());
     // A character of a font as the dots (a QGIS font marker's), kept with its family; not with a
     // shape too.
     s.run("layer.fillLayers", &json!({"layer": "Countries", "fills": [{"pattern": "dots", "char": "★", "font": "Noto Sans"}]})).unwrap();

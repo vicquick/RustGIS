@@ -2156,7 +2156,7 @@ fn a_fill_keeps_off_as_far_as_it_is_painted() {
     };
     assert!(!stays_in_a_lake(about, stacked(red, FillPattern::Solid)), "a stacked fill");
     assert!(stays_in_a_lake(about, stacked(None, FillPattern::Solid)), "stacked fills that draw nothing");
-    let hatch = FillPattern::Hatch { angle: 45.0, spacing: 20.0, width: 1.0, offset: 0.0, by_feature: false };
+    let hatch = FillPattern::Hatch { angle: 45.0, spacing: 20.0, width: 1.0, offset: 0.0, by_feature: false, dash: None };
     assert!(!stays_in_a_lake(about, stacked(red, hatch)), "a hatch, over all it paints");
     assert!(stays_in_a_lake(about, |m, _| m.view.wireframe = true), "a wireframe view");
 }
