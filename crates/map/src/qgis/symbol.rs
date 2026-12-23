@@ -521,6 +521,23 @@ fn offset(p: &[(String, String)], k: &str, reference: Option<f64>, layer: &str, 
     Some(signed_points(v, unit, reference, layer, report))
 }
 
+/// How far a simple fill is moved (its `offset`), in points right and down; `None` where it isn't.
+fn shift(p: &[(String, String)], reference: Option<f64>, layer: &str, report: &mut Report) -> Option<[f32; 2]> {
+    let (x, y) = prop(p, "offset")?.split_once(',')?;
+    let v = [x, y].map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0));
+    let unit = prop(p, "offset_unit").or(prop(p, SYMBOL_UNIT));
+    (v != [0.0, 0.0]).then(|| v.map(|v| signed_points(v, unit, reference, layer, report)))
+}
+
+/// The width of a line QGIS gives none, in points: it draws those one device pixel wide, however
+/// large the map, where RustGIS draws a line of no width not at all. One pixel at 300 dpi.
+const HAIRLINE: f32 = 72.0 / 300.0;
+
+/// `width`, or a hairline's for none.
+fn hairline(width: f32) -> f32 {
+    if width == 0.0 { HAIRLINE } else { width }
+}
+
 /// Whether a line style (`line_style`, `outline_style`) is dashed or dotted.
 fn dashed(style: Option<&str>) -> bool {
     !matches!(style, None | Some("solid" | "no"))
@@ -623,7 +640,11 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                 let style = prop(p, "style").unwrap_or("solid");
                 fill = Some(match style {
                     "solid" => {
-                        stack.push(FillLayer { level: None, color: Some(c), pattern: FillPattern::Solid });
+                        let pattern = match shift(p, reference, layer, report) {
+                            Some(offset) => FillPattern::Shifted { offset },
+                            None => FillPattern::Solid,
+                        };
+                        stack.push(FillLayer { level: None, color: Some(c), pattern }.clamped());
                         c
                     }
                     "no" => fill.unwrap_or(none),
@@ -649,7 +670,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                     }
                     let (s, w) = (
                         prop(p, "outline_color").and_then(color).or(stroke),
-                        size(p, "outline_width", reference, layer, report).unwrap_or(0.26 * 96.0 / 25.4),
+                        size(p, "outline_width", reference, layer, report).map_or(0.26 * 96.0 / 25.4, hairline),
                     );
                     // One that doesn't show draws nothing over one that does.
                     let on = shows(*l, s, w);
@@ -1022,6 +1043,15 @@ fn pass_of(l: Node, levels: bool, layer: &str, report: &mut Report) -> Option<u8
     Some(read.min(u32::from(u8::MAX)) as u8)
 }
 
+/// The colour halfway between two, each counting by its opacity: towards a transparent one a colour
+/// fades, whatever that one's own colour.
+fn mean(a: Rgba, b: Rgba) -> Rgba {
+    let (wa, wb) = (f32::from(a.a()), f32::from(b.a()));
+    let sum = wa + wb;
+    let part = |x: u8, y: u8| if sum > 0.0 { ((f32::from(x) * wa + f32::from(y) * wb) / sum).round() as u8 } else { 0 };
+    Rgba::new(part(a.r(), b.r()), part(a.g(), b.g()), part(a.b(), b.b()), (sum / 2.0).round() as u8)
+}
+
 fn line(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &str, report: &mut Report) -> Converted {
     let mut strokes = Vec::new();
     for (l, p) in layers {
@@ -1033,7 +1063,7 @@ fn line(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                     continue;
                 }
                 let pass = pass_of(*l, levels, layer, report);
-                let width = size(p, "line_width", reference, layer, report).unwrap_or(0.26 * 96.0 / 25.4);
+                let width = size(p, "line_width", reference, layer, report).map_or(0.26 * 96.0 / 25.4, hairline);
                 strokes.push(
                     LineStroke {
                         color: Some(c),
@@ -1059,6 +1089,20 @@ fn line(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                 );
             }
             class @ ("MarkerLine" | "HashLine") => strokes.extend(along(*l, p, class == "HashLine", reference, levels, layer, report)),
+            // A gradient across the line: its mean colour.
+            "Lineburst" => {
+                let two = if prop(p, "color_type") == Some("1") { ["color1", "color2"] } else { ["color", "gradient_color2"] };
+                let [Some(a), Some(b)] = two.map(|k| prop(p, k).and_then(color)) else { continue };
+                let c = mean(a, b);
+                if c.a() == 0 {
+                    continue;
+                }
+                report.approximated(layer, "lineburst line symbol layers, drawn in their colours' mean");
+                let width = size(p, "line_width", reference, layer, report).map_or(0.26 * 96.0 / 25.4, hairline);
+                let offset = offset(p, "offset", reference, layer, report).unwrap_or(0.0);
+                let level = pass_of(*l, levels, layer, report);
+                strokes.push(LineStroke { color: Some(c), width: Some(width), offset, level, ..LineStroke::default() }.clamped());
+            }
             "ArrowLine" => strokes.extend(arrow_line(*l, p, reference, levels, layer, report)),
             other => report.skipped(layer, format!("{other} line symbol layers")),
         }

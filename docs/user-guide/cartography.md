@@ -612,7 +612,8 @@ A polygon layer fills with one colour by default. The **Fills** section of the S
 stacks fills inside the outline, as a wetland gets a pale green under blue hatch lines: **Add
 Fill** puts one on top (the first is the symbol's colour, the next hatch lines over it), the
 arrows move one up or down and the cross removes it; the top fill is listed first. **Draw** picks
-**Solid**, **Hatch lines** (parallel lines at an **Angle**, anticlockwise from east, **Spacing**
+**Solid** (moved by an **Offset across** and an **Offset down**, a shadow under the fills over it),
+**Hatch lines** (parallel lines at an **Angle**, anticlockwise from east, **Spacing**
 apart, of a **Line width**, shifted across by an **Offset**), **Markers** (a **Marker** shape
 of a **Size** on a grid **Spacing across** and **Spacing down** apart, **Rows shifted** to
 stagger them; the marker can be an image, with **Image…** under **Marker** or by command,

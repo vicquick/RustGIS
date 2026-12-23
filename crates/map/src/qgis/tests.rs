@@ -552,6 +552,58 @@ fn pattern_fills_carry_over_as_stacked_fills() {
 }
 
 #[test]
+fn a_moved_simple_fill_keeps_its_offset() {
+    let fill = |offset: &str| {
+        let qml = format!(
+            r#"<qgis version="4.2.3"><renderer-v2 type="singleSymbol"><symbols><symbol type="fill" name="0" alpha="1">
+            <layer class="SimpleFill" enabled="1"><Option type="Map"><Option name="color" value="90,90,90,255"/><Option name="offset" value="{offset}"/><Option name="offset_unit" value="MM"/><Option name="outline_style" value="no"/></Option></layer>
+            <layer class="SimpleFill" enabled="1"><Option type="Map"><Option name="color" value="255,255,255,255"/><Option name="offset" value="0,0"/><Option name="outline_style" value="no"/></Option></layer>
+            </symbol></symbols></renderer-v2></qgis>"#
+        );
+        read_style(&qml, "Buildings", &mut Report::default()).unwrap().fill_layers.unwrap().iter().map(|f| f.pattern).collect::<Vec<_>>()
+    };
+    let moved = fill("25.4,-12.7");
+    let crate::fills::FillPattern::Shifted { offset: [x, y] } = moved[0] else { panic!("{moved:?}") };
+    assert!((x - 96.0).abs() < 1e-3 && (y + 48.0).abs() < 1e-3, "{x} {y}");
+    assert_eq!(moved[1], crate::fills::FillPattern::Solid);
+    assert_eq!(fill("0,0")[0], crate::fills::FillPattern::Solid);
+}
+
+#[test]
+fn lines_and_outlines_of_no_width_are_hairlines() {
+    let style = |kind: &str, layer: &str| {
+        let qml = format!(
+            r#"<qgis version="4.2.3"><renderer-v2 type="singleSymbol"><symbols><symbol type="{kind}" name="0" alpha="1">{layer}</symbol></symbols></renderer-v2></qgis>"#
+        );
+        let Some(Renderer::Single(s)) = read_style(&qml, "Roads", &mut Report::default()).unwrap().renderer else { panic!() };
+        s
+    };
+    let outline = |width: &str, style: &str| {
+        format!(
+            r#"<layer class="SimpleFill" enabled="1"><Option type="Map"><Option name="color" value="255,255,255,255"/><Option name="outline_color" value="9,9,9,255"/><Option name="outline_style" value="{style}"/><Option name="outline_width" value="{width}"/></Option></layer>"#
+        )
+    };
+    let s = style("fill", &outline("0", "solid"));
+    assert!(s.stroke_width > 0.0 && s.stroke_width < 0.5 && s.stroke == Rgba::rgb(9, 9, 9), "{s:?}");
+    let none = style("fill", &outline("0", "no"));
+    assert!(none.stroke_width == 0.0 || none.stroke.a() == 0, "{none:?}");
+    let line = r#"<layer class="SimpleLine" enabled="1"><Option type="Map"><Option name="line_color" value="9,9,9,255"/><Option name="line_width" value="0"/></Option></layer>"#;
+    let s = style("line", line);
+    assert!(s.stroke_width > 0.0 && s.stroke_width < 0.5, "{s:?}");
+}
+
+#[test]
+fn a_lineburst_is_a_line_in_its_colours_mean() {
+    let qml = r#"<qgis version="4.2.3"><renderer-v2 type="singleSymbol"><symbols><symbol type="line" name="0" alpha="1"><layer class="Lineburst" enabled="1"><Option type="Map">
+        <Option name="color" value="120,110,100,160"/><Option name="gradient_color2" value="255,255,255,0"/><Option name="color_type" value="0"/><Option name="line_width" value="25.4"/><Option name="line_width_unit" value="MM"/></Option></layer></symbol></symbols></renderer-v2></qgis>"#;
+    let mut report = Report::default();
+    let Some(Renderer::Single(s)) = read_style(qml, "Grid", &mut report).unwrap().renderer else { panic!() };
+    assert_eq!(s.stroke, Rgba::new(120, 110, 100, 80), "fading into nothing keeps its hue");
+    assert!((s.stroke_width - 96.0).abs() < 1e-3);
+    assert!(report.notes.iter().any(|n| n.text.contains("lineburst")), "{:?}", report.notes);
+}
+
+#[test]
 fn a_labels_buffer_and_letter_spacing_carry_over_in_their_units() {
     let qml = |text: &str| {
         format!(

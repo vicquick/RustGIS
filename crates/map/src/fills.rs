@@ -103,6 +103,12 @@ pub enum FillPattern {
     /// The whole polygon in its colour.
     #[default]
     Solid,
+    /// The whole polygon in its colour, moved `offset` points (right, down) from where it is:
+    /// under a solid fill, its shadow.
+    Shifted {
+        #[serde(default)]
+        offset: [f32; 2],
+    },
     /// Parallel lines `spacing` points apart and `width` points wide, at `angle` degrees
     /// anticlockwise from east, shifted `offset` points across them.
     Hatch {
@@ -387,6 +393,9 @@ impl FillLayer {
     pub fn clamped(self) -> FillLayer {
         let pattern = match self.pattern {
             FillPattern::Solid => FillPattern::Solid,
+            FillPattern::Shifted { offset } => {
+                FillPattern::Shifted { offset: offset.map(|o| within(o, -MAX_PATTERN_OFFSET, MAX_PATTERN_OFFSET, 0.0)) }
+            }
             FillPattern::Hatch { angle, spacing, width, offset } => FillPattern::Hatch {
                 angle: if angle.is_finite() { angle.rem_euclid(360.0) } else { 0.0 },
                 spacing: within(spacing, *PATTERN_SPACING.start(), *PATTERN_SPACING.end(), hatch_spacing()),
@@ -436,7 +445,7 @@ impl FillLayer {
     pub fn draws(&self, feature: Rgba) -> bool {
         let shown = self.color.unwrap_or(feature).a() > 0;
         match self.pattern {
-            FillPattern::Solid => shown,
+            FillPattern::Solid | FillPattern::Shifted { .. } => shown,
             FillPattern::Hatch { width, .. } => shown && width > 0.0,
             // An image shows whatever its colour, as a point's does.
             FillPattern::Dots { marker, size, outline, outline_width, .. } => {

@@ -1160,6 +1160,12 @@ fn fill_layers(layer: &Layer, s: &Symbol, fills: &[FillLayer], said: &mut Said) 
         let plain = |c: Rgba| vec![("color", color(c)), ("style", "solid".to_string()), ("outline_style", "no".to_string())];
         let (class, props, inner) = match f.pattern {
             FillPattern::Solid => ("SimpleFill", plain(c), None),
+            FillPattern::Shifted { offset: [x, y] } => {
+                let mut props = plain(c);
+                props.push(("offset", format!("{},{}", mm(x), mm(y))));
+                props.push(("offset_unit", "MM".into()));
+                ("SimpleFill", props, None)
+            }
             FillPattern::Hatch { angle, spacing, width, offset } => {
                 let line = SymbolLayer {
                     class: "SimpleLine",

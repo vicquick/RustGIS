@@ -23442,6 +23442,37 @@ mod tests {
     }
 
     #[test]
+    fn a_shifted_fill_shows_beside_the_fill_over_it() {
+        use rustgis_map::fills::{FillLayer, FillPattern};
+        let mut m = Map::new("Map");
+        m.basemap = rustgis_map::Basemap::Blank;
+        let mut d = Dataset::new("houses", GeometryType::Polygon, vec![Field::new("kind", FieldType::Text)]);
+        let ring = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5)].map(|(x, y)| Coord::new(x, y));
+        d.push(Some(Geometry::Polygon(vec![vec![ring.to_vec()]])), vec![Value::Text("a".into())]);
+        let id = m.add_dataset(d);
+        let camera = Camera { center: lonlat_to_merc(Coord::new(0.0, 0.0)), res: 1500.0, bearing: 0.0, pitch: 0.0 };
+        let (red, white) = (Rgba::rgb(255, 0, 0), Rgba::rgb(250, 250, 250));
+        let l = m.layer_mut(id).unwrap();
+        l.renderer = rustgis_map::Renderer::Single(Symbol { stroke_width: 0.0, ..l.symbol(0) });
+        l.fill_layers = vec![
+            FillLayer { level: None, color: Some(red), pattern: FillPattern::Shifted { offset: [6.0, 4.0] } },
+            FillLayer { level: None, color: Some(white), pattern: FillPattern::Solid },
+        ];
+        for ppp in [1.0, 2.0] {
+            let view = View { width: 200.0, height: 200.0, pixels_per_point: ppp, camera, sky: false };
+            let r = render(&mut m, &view).unwrap();
+            let is = |x: f64, y: f64, c: Rgba| {
+                let p = r.pixmap.pixel((x * ppp) as u32, (y * ppp) as u32).unwrap();
+                (p.red(), p.green(), p.blue()) == (c.r(), c.g(), c.b())
+            };
+            // The square is about 74 points across, its middle at 100.
+            assert!(is(100.0, 100.0, white));
+            assert!(is(140.0, 100.0, red) && is(100.0, 139.0, red), "right and below, at {ppp}");
+            assert!(!is(60.0, 100.0, red) && !is(100.0, 61.0, red), "not left or above, at {ppp}");
+        }
+    }
+
+    #[test]
     fn stacked_fills_hatch_and_dot_polygons_anchored_to_the_map() {
         use rustgis_map::fills::{FillLayer, FillPattern};
         let mut m = Map::new("Map");

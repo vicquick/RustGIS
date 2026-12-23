@@ -1910,6 +1910,7 @@ fn gradient_and_shapeburst_fills_read_back_as_written() {
     let mut l = layer(GeometryType::Polygon);
     let stops = Stops::new([Stop { at: 0.25, color: Rgba::rgb(255, 0, 0) }, Stop { at: 0.6, color: Rgba::new(0, 255, 0, 128) }]);
     let gradients = [
+        FillPattern::Shifted { offset: [3.0, -1.5] },
         FillPattern::Gradient {
             shape: GradientShape::Radial,
             color2: Rgba::rgb(0, 0, 90),

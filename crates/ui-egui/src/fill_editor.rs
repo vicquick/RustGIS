@@ -31,6 +31,7 @@ fn pattern_json(f: &FillLayer) -> Value {
     let color = f.color.map(|c| c.hex());
     match f.pattern {
         FillPattern::Solid => json!({"color": color, "pattern": "solid"}),
+        FillPattern::Shifted { offset } => json!({"color": color, "pattern": "solid", "offset": offset}),
         FillPattern::Hatch { angle, spacing, width, offset } => {
             json!({"color": color, "pattern": "hatch", "angle": angle, "spacing": spacing, "width": width, "offset": offset})
         }
@@ -140,7 +141,7 @@ pub(crate) fn fill_image(layer: u32, class: Option<&ClassRef>, fills: &[FillLaye
 /// A fill's kind, as the Draw list names it.
 fn kind(f: &FillLayer) -> &'static str {
     match f.pattern {
-        FillPattern::Solid => "Solid",
+        FillPattern::Solid | FillPattern::Shifted { .. } => "Solid",
         FillPattern::Hatch { .. } => "Hatch lines",
         FillPattern::Dots { .. } => "Markers",
         FillPattern::Gradient { .. } => "Gradient",
@@ -394,7 +395,20 @@ pub(crate) fn fills_editor(app: &mut RustGisApp, ui: &mut Ui, l: &Layer, t: &Tok
                     ui.end_row();
                 }
                 match f.pattern {
-                    FillPattern::Solid => {}
+                    FillPattern::Solid | FillPattern::Shifted { .. } => {
+                        let now = if let FillPattern::Shifted { offset } = f.pattern { offset } else { [0.0, 0.0] };
+                        let at = |offset: [f32; 2]| FillLayer {
+                            pattern: if offset == [0.0, 0.0] { FillPattern::Solid } else { FillPattern::Shifted { offset } },
+                            ..f
+                        };
+                        let range = -MAX_PATTERN_OFFSET..=MAX_PATTERN_OFFSET;
+                        if let Some(x) = number(app, ui, "Offset across", now[0], range.clone(), Unit::SymbolPt) {
+                            set(app, at([x, now[1]]));
+                        }
+                        if let Some(y) = number(app, ui, "Offset down", now[1], range, Unit::SymbolPt) {
+                            set(app, at([now[0], y]));
+                        }
+                    }
                     FillPattern::Gradient { shape, spread, angle, .. } => {
                         let with = |shape: GradientShape, spread: Spread, a: f32| {
                             let mut pattern = f.pattern;
@@ -599,6 +613,9 @@ pub(crate) fn preview(p: &egui::Painter, r: Rect, fills: &[FillLayer], under: us
         match f.pattern {
             FillPattern::Solid => {
                 p.rect_filled(r, CornerRadius::ZERO, c);
+            }
+            FillPattern::Shifted { offset: [x, y] } => {
+                p.rect_filled(r.translate(vec2(x, y)), CornerRadius::ZERO, c);
             }
             FillPattern::Hatch { angle, spacing, width, .. } => {
                 // Lines across the swatch, `spacing` apart along their normal.
