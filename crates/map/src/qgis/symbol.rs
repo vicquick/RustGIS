@@ -55,6 +55,14 @@ pub struct Outline {
 }
 
 impl Converted {
+    /// A polygon's outline of no width as the hairline QGIS draws.
+    pub fn with_hairline(mut self) -> Converted {
+        if self.symbol.stroke.a() > 0 && self.by.stroke_width.is_none() {
+            self.symbol.stroke_width = hairline(self.symbol.stroke_width);
+        }
+        self
+    }
+
     /// Whether the strokes say more than the symbol's single line does: more than one, or one
     /// shifted sideways, dashed, of markers or an arrow.
     pub fn stacked(&self) -> bool {
@@ -333,7 +341,8 @@ fn convert(sym: Node, reference: Option<f64>, turned: bool, levels: bool, drawn:
         }
         // An outline keeps its level where it shows, or where an expression may show it.
         let s = &out.symbol;
-        if !((s.stroke.a() > 0 || by.stroke.is_some()) && (s.stroke_width > 0.0 || by.stroke_width.is_some())) {
+        // (One of no width is a hairline: [`Converted::with_hairline`].)
+        if s.stroke.a() == 0 && by.stroke.is_none() {
             out.outline_level = None;
         }
     }
@@ -670,7 +679,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                     }
                     let (s, w) = (
                         prop(p, "outline_color").and_then(color).or(stroke),
-                        size(p, "outline_width", reference, layer, report).map_or(0.26 * 96.0 / 25.4, hairline),
+                        size(p, "outline_width", reference, layer, report).unwrap_or(0.26 * 96.0 / 25.4),
                     );
                     // One that doesn't show draws nothing over one that does.
                     let on = shows(*l, s, w);

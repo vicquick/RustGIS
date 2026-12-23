@@ -552,6 +552,35 @@ fn pattern_fills_carry_over_as_stacked_fills() {
 }
 
 #[test]
+fn categories_in_levels_are_drawn_one_after_the_other() {
+    let qml = |levels: u8, outline: &str| {
+        let fill = |c: &str, pass: u8| {
+            format!(
+                r#"<layer class="SimpleFill" enabled="1" pass="{pass}"><Option type="Map"><Option name="color" value="{c},255"/><Option name="outline_color" value="9,9,9,255"/><Option name="outline_style" value="{outline}"/></Option></layer>"#
+            )
+        };
+        format!(
+            r#"<qgis version="4.2.3"><renderer-v2 type="categorizedSymbol" attr="kind" symbollevels="{levels}"><categories><category value="park" symbol="0" render="true"/><category value="town" symbol="1" render="true"/><category value="water" symbol="2" render="true"/></categories>
+            <symbols><symbol type="fill" name="0" alpha="1">{}</symbol><symbol type="fill" name="1" alpha="1">{}{}</symbol><symbol type="fill" name="2" alpha="1">{}</symbol></symbols></renderer-v2></qgis>"#,
+            fill("0,99,0", 0),
+            fill("99,0,0", 0),
+            fill("255,0,0", 1),
+            fill("0,0,99", 0)
+        )
+    };
+    let levels = |qml: &str| {
+        let s = read_style(qml, "Land", &mut Report::default()).unwrap();
+        let Some(Renderer::Unique { class_fills, .. }) = s.renderer else { panic!() };
+        ["park", "town", "water"].map(|k| class_fills.get(k).map(|f| f.iter().map(|f| f.level).collect::<Vec<_>>()).unwrap_or_default())
+    };
+    // Parks, towns' lower fill, water, then the towns' upper fill a pass above.
+    assert_eq!(levels(&qml(1, "no")), [vec![Some(0)], vec![Some(1), Some(3)], vec![Some(2)]]);
+    // Not in levels, or with outlines, which share one level: as they were.
+    assert_eq!(levels(&qml(0, "no")), [vec![], vec![None, None], vec![]]);
+    assert_eq!(levels(&qml(1, "solid")), [vec![], vec![Some(0), Some(1)], vec![]]);
+}
+
+#[test]
 fn a_moved_simple_fill_keeps_its_offset() {
     let fill = |offset: &str| {
         let qml = format!(
@@ -595,11 +624,11 @@ fn lines_and_outlines_of_no_width_are_hairlines() {
 #[test]
 fn a_lineburst_is_a_line_in_its_colours_mean() {
     let qml = r#"<qgis version="4.2.3"><renderer-v2 type="singleSymbol"><symbols><symbol type="line" name="0" alpha="1"><layer class="Lineburst" enabled="1"><Option type="Map">
-        <Option name="color" value="120,110,100,160"/><Option name="gradient_color2" value="255,255,255,0"/><Option name="color_type" value="0"/><Option name="line_width" value="25.4"/><Option name="line_width_unit" value="MM"/></Option></layer></symbol></symbols></renderer-v2></qgis>"#;
+        <Option name="color" value="120,110,100,160"/><Option name="gradient_color2" value="255,255,255,0"/><Option name="color_type" value="0"/><Option name="line_width" value="2.54"/><Option name="line_width_unit" value="MM"/></Option></layer></symbol></symbols></renderer-v2></qgis>"#;
     let mut report = Report::default();
     let Some(Renderer::Single(s)) = read_style(qml, "Grid", &mut report).unwrap().renderer else { panic!() };
     assert_eq!(s.stroke, Rgba::new(120, 110, 100, 80), "fading into nothing keeps its hue");
-    assert!((s.stroke_width - 96.0).abs() < 1e-3);
+    assert!((s.stroke_width - 9.6).abs() < 1e-3);
     assert!(report.notes.iter().any(|n| n.text.contains("lineburst")), "{:?}", report.notes);
 }
 

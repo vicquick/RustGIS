@@ -12,6 +12,7 @@ use rustgis_data::loss::LossCode;
 use super::symbol::{self, Converted};
 use super::{NoteKind, QGIS_SCALE, Report, Style, child, expr, two_places};
 use crate::color::Ramp;
+use crate::fills::FillLayer;
 use crate::symbol_by::{SizeBy, SizeScaling, SymbolBy};
 use crate::symbology::{ClassMethod, LineStroke, Renderer, Symbol};
 
@@ -101,7 +102,10 @@ fn read_depth(r: Node, layer: &str, style: &mut Style, report: &mut Report, dept
     // Every symbol layer's shadows and glows.
     let effects: std::cell::RefCell<Vec<super::effects::Effects>> = std::cell::RefCell::new(Vec::new());
     let read = |n: Node, report: &mut Report| {
-        let c = symbol::read(n, reference, turned, levels, layer, report);
+        let mut c = symbol::read(n, reference, turned, levels, layer, report);
+        if n.attribute("type") == Some("fill") {
+            c = c.with_hairline();
+        }
         if let Ok(mut all) = effects.try_borrow_mut() {
             all.extend(c.effects.iter().copied());
         }
@@ -1291,6 +1295,8 @@ fn categorized(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym
     // The classes switched off, and whether the rest is (none listed for it: QGIS draws it not).
     let mut off = std::collections::BTreeSet::new();
     let mut other_off = true;
+    // Each category that draws: the values it is for (none: the rest) and its symbol.
+    let mut drawn: Vec<(Vec<String>, Converted)> = Vec::new();
     for cat in &cats {
         // A switched-off class draws nothing; its symbol isn't read (its field would turn the rest).
         let switched = cat.attribute("render") == Some("false");
@@ -1323,6 +1329,10 @@ fn categorized(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym
         // A boolean category's values (`true`, `false`) are matched to the layer's field or the
         // expression's value where the layer is added: recorded for each class it makes.
         let boolean = cat.attribute("type") == Some("bool");
+        if !switched {
+            let named = values.iter().filter(|v| !v.is_empty() && *v != "NULL").cloned().collect();
+            drawn.push((named, c.clone()));
+        }
         for v in values {
             // An empty value is QGIS's "all other values".
             if v.is_empty() || v == "NULL" {
@@ -1359,6 +1369,23 @@ fn categorized(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym
         }
     }
     style.outlines.extend(other_outline.filter(|_| style.other_values && !other_off));
+    if style.stroke_levels == Some(true) {
+        let kind = child(r, "symbols").and_then(|s| child(s, "symbol")).and_then(|s| s.attribute("type"));
+        for (values, fills, strokes) in class_by_class(&drawn, kind) {
+            if values.is_empty() {
+                (other_fills, other_strokes) = (fills, strokes);
+                continue;
+            }
+            for v in values.iter().filter(|v| classes.iter().any(|(c, _)| c == *v)) {
+                if !fills.is_empty() {
+                    class_fills.insert(v.clone(), fills.clone());
+                }
+                if !strokes.is_empty() {
+                    class_strokes.insert(v.clone(), strokes.clone());
+                }
+            }
+        }
+    }
     style.line_strokes = Some(Vec::new());
     style.fill_layers = Some(Vec::new());
     let unique = Renderer::Unique {
@@ -1383,6 +1410,49 @@ fn categorized(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym
     let mut seen = std::collections::BTreeSet::new();
     bools.retain(|k| seen.insert(k.clone()));
     style.bool_classes = bools;
+}
+
+/// The fills and strokes of categories drawn in levels, each at a level of its own: within a pass,
+/// QGIS draws all features of one category before any of the next, where RustGIS draws the
+/// features of one level in the data's order. None (left as read) for fewer than two categories,
+/// markers, polygons with outlines (all drawn at one level), and more levels than there are.
+fn class_by_class<'a>(drawn: &'a [(Vec<String>, Converted)], kind: Option<&str>) -> Vec<(&'a [String], Vec<FillLayer>, Vec<LineStroke>)> {
+    let fill = kind == Some("fill");
+    if drawn.len() < 2 || !fill && kind != Some("line") || fill && drawn.iter().any(|(_, c)| c.outline_level.is_some()) {
+        return Vec::new();
+    }
+    let plain = FillLayer::default();
+    let mut read: Vec<_> = drawn
+        .iter()
+        .map(|(v, c)| {
+            let fills = if fill && c.fills.is_empty() && c.symbol.fill.a() > 0 { vec![plain] } else { c.fills.clone() };
+            (v.as_slice(), fills, if fill { Vec::new() } else { c.strokes.clone() })
+        })
+        .collect();
+    let place = |j: usize| u8::try_from(j).unwrap_or(u8::MAX);
+    let mut order: Vec<(u8, usize, usize)> = Vec::new();
+    for (i, (_, fills, strokes)) in read.iter().enumerate() {
+        order.extend(fills.iter().enumerate().map(|(j, f)| (if *f == plain { 0 } else { f.level_at(j) }, i, j)));
+        order.extend(strokes.iter().enumerate().map(|(j, s)| (s.level.unwrap_or_else(|| place(j)), i, j)));
+    }
+    order.sort_unstable();
+    // No pass two categories share: the levels as read already say it all.
+    if !order.windows(2).any(|w| matches!(w, [a, b] if a.0 == b.0 && a.1 != b.1)) {
+        return Vec::new();
+    }
+    if order.len() > usize::from(u8::MAX) + 1 {
+        return Vec::new();
+    }
+    for (level, (_, i, j)) in order.into_iter().enumerate() {
+        let Some((_, fills, strokes)) = read.get_mut(i) else { continue };
+        if let Some(f) = fills.get_mut(j) {
+            f.level = Some(place(level));
+        }
+        if let Some(s) = strokes.get_mut(j) {
+            s.level = Some(place(level));
+        }
+    }
+    read
 }
 
 fn graduated(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym: &SymbolOf) {

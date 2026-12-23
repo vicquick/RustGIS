@@ -509,7 +509,8 @@ Each layer keeps its look:
   fills as hatch lines, point pattern fills as markers on their grid, gradient and shapeburst
   fills with their colours or colour ramp, and the fills not drawn yet (dense brushes, SVG, raster
   and random fills as a tint of their colour). In symbol levels, a fill symbol's layers keep their
-  rendering passes as their fills' levels, and its outline's pass as the layer's outline level
+  rendering passes as their fills' levels (a categorized layer's without outlines class by class
+  within a pass, as QGIS draws them), and its outline's pass as the layer's outline level
   (classes whose outlines are at different passes all drawn at the highest, noted).
 - **Draw effects**: a drop shadow and an outer glow become the layer's
   [drop shadow and glow](cartography.md#layer-effects): the shadow's offset distance and angle,
