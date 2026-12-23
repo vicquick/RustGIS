@@ -523,12 +523,16 @@ fn pattern_fills_carry_over_as_stacked_fills() {
         <symbol type="line" name="@0@0" alpha="1"><layer class="SimpleLine" enabled="1"><Option type="Map"><Option name="line_color" value="0,128,0,255"/><Option name="line_width" value="0.3"/></Option></layer></symbol></layer>"#;
     let (fills, ..) = read(lines);
     assert_eq!(fills.len(), 1, "a pattern alone is a stack of one");
-    let FillPattern::Hatch { angle, spacing, width, offset } = fills[0].pattern else { panic!("{fills:?}") };
+    let FillPattern::Hatch { angle, spacing, width, offset, .. } = fills[0].pattern else { panic!("{fills:?}") };
     assert_eq!(fills[0].color, Some(Rgba::rgb(0, 128, 0)));
     assert!(
         angle == 30.0 && (spacing - mm(1.0)).abs() < 1e-3 && (width - mm(0.3)).abs() < 1e-3 && (offset - mm(0.5)).abs() < 1e-3,
         "{fills:?}"
     );
+    // Aligned to the feature as QGIS does unless told the viewport.
+    let aligned = |xml: &str| matches!(read(xml).0[0].pattern, FillPattern::Hatch { by_feature: true, .. });
+    let to = |v: &str| lines.replacen("<Option name=\"offset\"", &format!("<Option name=\"coordinate_reference\" value=\"{v}\"/><Option name=\"offset\""), 1);
+    assert!(aligned(lines) && aligned(&to("feature")) && !aligned(&to("viewport")));
     // QGIS 3 saves the angle as `angle` (QGIS 2 as `lineangle`).
     let (fills, ..) = read(&lines.replace("lineangle", "angle").replace("\"30\"", "\"90\""));
     assert!(matches!(fills[0].pattern, FillPattern::Hatch { angle: 90.0, .. }), "{fills:?}");

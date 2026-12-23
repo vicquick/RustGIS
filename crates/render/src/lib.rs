@@ -20864,7 +20864,7 @@ mod tests {
         // With blue hatch lines over its fill, the unit's stretch of wall is striped red and blue
         // up its height; off the unit, the walls stay plain.
         let blue = Rgba::rgb(20, 40, 230);
-        let hatch = rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0 };
+        let hatch = rustgis_map::fills::FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 2.0, offset: 0.0, by_feature: false };
         if let Some(l) = m.layers.iter_mut().find(|l| l.name == "geo") {
             l.fill_layers = vec![
                 rustgis_map::fills::FillLayer { level: None, color: None, pattern: rustgis_map::fills::FillPattern::Solid },
@@ -23442,6 +23442,42 @@ mod tests {
     }
 
     #[test]
+    fn a_hatch_aligned_to_the_feature_starts_at_each_parts_own_edge() {
+        use rustgis_map::fills::{FillLayer, FillPattern};
+        let mut m = Map::new("m");
+        let mut d = Dataset::new("parts", GeometryType::Polygon, vec![Field::new("n", FieldType::Text)]);
+        // One feature of two squares, the right one 3 pixels lower: no multiple of the spacing.
+        let (c, res) = (lonlat_to_merc(Coord::new(0.0, 0.0)), 1500.0);
+        let at = |x: f64, y: f64| rustgis_geom::merc_to_lonlat(Coord::new(c.x + (x - 100.0) * res, c.y - (y - 100.0) * res));
+        let square = |x: f64, y: f64| vec![vec![at(x, y), at(x + 50.0, y), at(x + 50.0, y + 50.0), at(x, y + 50.0), at(x, y)]];
+        d.push(Some(Geometry::Polygon(vec![square(30.0, 60.0), square(120.0, 63.0)])), vec![Value::Text("a".into())]);
+        let id = m.add_dataset(d);
+        let camera = Camera { center: c, res, bearing: 0.0, pitch: 0.0 };
+        let view = View { width: 200.0, height: 200.0, pixels_per_point: 1.0, camera, sky: false };
+        let mut shifts = |by_feature: bool| {
+            let pattern = FillPattern::Hatch { angle: 0.0, spacing: 8.0, width: 1.0, offset: 0.0, by_feature };
+            m.layer_mut(id).unwrap().fill_layers = vec![FillLayer { level: None, color: Some(Rgba::rgb(255, 0, 0)), pattern }];
+            let r = render(&mut m, &view).unwrap();
+            // Where the lines lie within a spacing: the ink-weighted angle down a column.
+            let phase = |x: u32| {
+                let (mut s, mut k) = (0.0f64, 0.0f64);
+                for y in 68..108 {
+                    let p = r.pixmap.pixel(x, y).unwrap();
+                    let ink = f64::from(p.red()) - f64::from(p.green());
+                    let (a, b) = (f64::from(y) * std::f64::consts::TAU / 8.0).sin_cos();
+                    s += ink * a;
+                    k += ink * b;
+                }
+                s.atan2(k) * 8.0 / std::f64::consts::TAU
+            };
+            (phase(145) - phase(55)).rem_euclid(8.0)
+        };
+        let (map, feature) = (shifts(false), shifts(true));
+        assert!(!(0.2..=7.8).contains(&map), "one lattice across the map: {map}");
+        assert!((feature - 3.0).abs() < 0.2, "each part's lines start at its own edge: {feature}");
+    }
+
+    #[test]
     fn stacked_fills_hatch_and_dot_polygons_anchored_to_the_map() {
         use rustgis_map::fills::{FillLayer, FillPattern};
         let mut m = Map::new("Map");
@@ -23467,7 +23503,7 @@ mod tests {
         // Hatched: red lines 6 points apart across the square's light fill, nothing outside it.
         m.layer_mut(id).unwrap().fill_layers = vec![
             FillLayer { level: None, color: Some(Rgba::rgb(240, 240, 240)), pattern: FillPattern::Solid },
-            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0 } },
+            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false } },
         ];
         let r = render(&mut m, &view).unwrap();
         let rows: Vec<u32> = (60..140).filter(|&y| rgb(&r, 100, y).0 > 200 && rgb(&r, 100, y).1 < 120).collect();
@@ -23843,7 +23879,7 @@ mod tests {
         l.fill_layers = vec![FillLayer {
             level: None,
             color: Some(red),
-            pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0 },
+            pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false },
         }];
         let starts = |r: &Rendered| -> Vec<u32> {
             let red_at = |y: u32| r.pixmap.pixel(100, y).is_some_and(|p| p.red() > 200 && p.green() < 120);

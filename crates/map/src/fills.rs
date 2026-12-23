@@ -114,6 +114,10 @@ pub enum FillPattern {
         width: f32,
         #[serde(default)]
         offset: f32,
+        /// Whether the lines start at each polygon part's own edge (QGIS's "align pattern to
+        /// feature") instead of running on from polygon to polygon across the map.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_feature: bool,
     },
     /// Markers `size` points across on a grid `spacing` points apart (across, down), every other
     /// row shifted `displacement[0]` across and every other column `displacement[1]` down (QGIS's
@@ -373,7 +377,7 @@ fn within(v: f32, lo: f32, hi: f32, none: f32) -> f32 {
 impl FillLayer {
     /// A fill in the feature's colour, hatched `angle` degrees `spacing` points apart.
     pub fn hatch(angle: f32, spacing: f32, width: f32) -> FillLayer {
-        FillLayer { level: None, color: None, pattern: FillPattern::Hatch { angle, spacing, width, offset: 0.0 } }.clamped()
+        FillLayer { level: None, color: None, pattern: FillPattern::Hatch { angle, spacing, width, offset: 0.0, by_feature: false } }.clamped()
     }
 
     /// The level it draws at as the `i`th fill of its stack (see [`FillLayer::level`]).
@@ -387,11 +391,12 @@ impl FillLayer {
     pub fn clamped(self) -> FillLayer {
         let pattern = match self.pattern {
             FillPattern::Solid => FillPattern::Solid,
-            FillPattern::Hatch { angle, spacing, width, offset } => FillPattern::Hatch {
+            FillPattern::Hatch { angle, spacing, width, offset, by_feature } => FillPattern::Hatch {
                 angle: if angle.is_finite() { angle.rem_euclid(360.0) } else { 0.0 },
                 spacing: within(spacing, *PATTERN_SPACING.start(), *PATTERN_SPACING.end(), hatch_spacing()),
                 width: within(width, 0.0, MAX_HATCH_WIDTH, hatch_width()),
                 offset: within(offset, -MAX_PATTERN_OFFSET, MAX_PATTERN_OFFSET, 0.0),
+                by_feature,
             },
             FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
                 let spacing = spacing.map(|s| within(s, *PATTERN_SPACING.start(), *PATTERN_SPACING.end(), dot_spacing()[0]));
@@ -529,7 +534,7 @@ mod tests {
         ]);
         let read = fills_of(crafted);
         assert_eq!(read.len(), 2, "{read:?}");
-        assert_eq!(read[0].pattern, FillPattern::Hatch { angle: 270.0, spacing: 500.0, width: 0.0, offset: -MAX_PATTERN_OFFSET });
+        assert_eq!(read[0].pattern, FillPattern::Hatch { angle: 270.0, spacing: 500.0, width: 0.0, offset: -MAX_PATTERN_OFFSET, by_feature: false });
         let FillPattern::Dots { size, spacing, displacement, offset, .. } = read[1].pattern else { panic!("{read:?}") };
         assert_eq!((size, spacing, offset), (MAX_DOT_SIZE, [1.0, 500.0], [MAX_PATTERN_OFFSET, 0.0]));
         assert_eq!(displacement, [0.0, 499.0], "within a cell");

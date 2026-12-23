@@ -1160,7 +1160,7 @@ fn fill_layers(layer: &Layer, s: &Symbol, fills: &[FillLayer], said: &mut Said) 
         let plain = |c: Rgba| vec![("color", color(c)), ("style", "solid".to_string()), ("outline_style", "no".to_string())];
         let (class, props, inner) = match f.pattern {
             FillPattern::Solid => ("SimpleFill", plain(c), None),
-            FillPattern::Hatch { angle, spacing, width, offset } => {
+            FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
                 let line = SymbolLayer {
                     class: "SimpleLine",
                     pass: 0,
@@ -1175,6 +1175,7 @@ fn fill_layers(layer: &Layer, s: &Symbol, fills: &[FillLayer], said: &mut Said) 
                     ("distance_unit", "MM".into()),
                     ("offset", mm(offset)),
                     ("offset_unit", "MM".into()),
+                    ("coordinate_reference", if by_feature { "feature" } else { "viewport" }.into()),
                     ("color", color(c)),
                 ];
                 ("LinePatternFill", props, Some(symbol_xml("line", &[line], 8)))

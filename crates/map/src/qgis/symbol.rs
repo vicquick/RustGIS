@@ -699,6 +699,9 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                 // QGIS's default: 5 mm apart.
                 let spacing = size(p, "distance", reference, layer, report).unwrap_or(5.0 * 96.0 / 25.4);
                 let shift = offset(p, "offset", reference, layer, report).unwrap_or(0.0);
+                // QGIS aligns to the feature unless told the viewport, also in files from before
+                // it saved the choice.
+                let by_feature = prop(p, "coordinate_reference") != Some("viewport");
                 // A hatch for each of the line's strokes, bottom first (a cased line hatches with
                 // its casing under its core); a line of one stroke is its symbol's line.
                 let base = sub.as_ref().map(|s| s.symbol);
@@ -726,7 +729,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                 for (c, w) in lines {
                     let c = c.or_else(|| base.map(|s| s.stroke)).or_else(|| prop(p, "color").and_then(color)).unwrap_or(Rgba::rgb(0, 0, 0));
                     let w = w.or_else(|| base.map(|s| s.stroke_width)).unwrap_or(0.26 * 96.0 / 25.4);
-                    let pattern = FillPattern::Hatch { angle, spacing, width: w, offset: shift };
+                    let pattern = FillPattern::Hatch { angle, spacing, width: w, offset: shift, by_feature };
                     stack.push(FillLayer { level: None, color: Some(c), pattern }.clamped());
                     fill = Some(tint(c));
                 }
