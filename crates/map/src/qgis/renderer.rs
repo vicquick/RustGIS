@@ -1495,8 +1495,7 @@ fn rules(r: Node, layer: &str, style: &mut Style, report: &mut Report, sym: &Sym
         c
     };
     // Rules that draw: those with a symbol and not switched off.
-    let drawn: Vec<&Rule> =
-        leaves.iter().filter(|l| l.node.attribute("symbol").is_some() && l.node.attribute("active") != Some("0")).collect();
+    let drawn: Vec<&Rule> = leaves.iter().filter(|l| l.node.attribute("symbol").is_some() && !super::rule_off(l.node)).collect();
     // None draws (each switched off, or with no symbol): QGIS draws no feature, as its null
     // renderer. (Not where rules past those read were left out, said above: one of them may draw.)
     if drawn.is_empty() && root.is_some() && left == 0 {
@@ -1818,7 +1817,7 @@ fn flatten<'a, 'i>(
             break;
         }
         // Switched off: neither it nor the rules under it draw.
-        if rule.attribute("active") == Some("0") {
+        if super::rule_off(rule) {
             continue;
         }
         let mut f = filters.clone();

@@ -666,7 +666,7 @@ pub(super) fn siblings<'a, 'i: 'a>(
     budget: &mut usize,
 ) -> Option<Vec<Sibling>> {
     let mut out = Vec::new();
-    for r in rules.filter(|c| c.has_tag_name("rule") && c.attribute("active") != Some("0")) {
+    for r in rules.filter(|c| c.has_tag_name("rule") && !rule_off(*c)) {
         if depth > 32 || *budget == 0 {
             return None;
         }
@@ -747,16 +747,23 @@ pub fn reads_scale(expr: &str) -> bool {
     expr::reads_scale(expr)
 }
 
+/// Whether a rule is switched off: QGIS writes it as `checkstate="0"` on a renderer's rule and as
+/// `active="0"` on a label rule.
+pub(super) fn rule_off(rule: Node) -> bool {
+    ["checkstate", "active"].iter().any(|a| rule.attribute(*a).is_some_and(|v| v.trim() == "0"))
+}
+
 /// How many of the rules `roots` and those under them draw (`draws`): switched on, and under no
 /// rule switched off. For the rules a reader leaves out.
 pub(super) fn drawing_rules<'a, 'i: 'a>(roots: impl Iterator<Item = Node<'a, 'i>>, draws: impl Fn(Node) -> bool) -> usize {
-    let on = |n: Node| n.attribute("active") != Some("0");
     roots
         .filter(|r| r.has_tag_name("rule"))
         .map(|r| {
             r.descendants()
                 .filter(|d| d.has_tag_name("rule") && draws(*d))
-                .filter(|d| d.ancestors().take_while(|a| *a != r).chain(std::iter::once(r)).all(|a| !a.has_tag_name("rule") || on(a)))
+                .filter(|d| {
+                    d.ancestors().take_while(|a| *a != r).chain(std::iter::once(r)).all(|a| !a.has_tag_name("rule") || !rule_off(a))
+                })
                 .count()
         })
         .sum()

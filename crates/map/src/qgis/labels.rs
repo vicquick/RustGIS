@@ -44,7 +44,7 @@ pub(super) fn read(l: Node, geometry: Option<&str>, layer: &str, report: &mut Re
             for (i, r) in rules.iter().enumerate() {
                 let Some(settings) = child(r.node, "settings") else { continue };
                 // Switched off: never drawn, so nothing about it is noted.
-                if r.node.attribute("active") == Some("0") {
+                if super::rule_off(r.node) {
                     continue;
                 }
                 let name = r
@@ -174,7 +174,7 @@ fn flatten<'a, 'i>(
             break;
         }
         // Switched off: neither it nor the rules under it label.
-        if rule.attribute("active") == Some("0") {
+        if super::rule_off(rule) {
             continue;
         }
         let mut f = filters.clone();

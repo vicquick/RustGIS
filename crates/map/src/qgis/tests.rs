@@ -4077,6 +4077,36 @@ fn rules_keep_their_scales_else_rules_and_switched_off_groups() {
 }
 
 #[test]
+fn a_renderer_rule_switched_off_in_qgis_isnt_drawn() {
+    // As QGIS writes it: `checkstate` on a renderer's rule, where a label rule has `active`.
+    let marker = |name: usize| {
+        format!(
+            r#"<symbol type="marker" name="{name}"><layer class="SimpleMarker" enabled="1"><prop k="color" v="{name},0,0,255"/></layer></symbol>"#
+        )
+    };
+    let qml = format!(
+        r#"<qgis version="4.2.2"><renderer-v2 type="RuleRenderer"><rules key="r">
+        <rule filter="&quot;kind&quot; = 'a'" label="A" symbol="0" checkstate="0"/>
+        <rule filter="&quot;kind&quot; = 'b'" label="B" symbol="1" checkstate="1"/>
+        <rule filter="&quot;kind&quot; = 'c'" checkstate="0"><rule symbol="2" label="C"/></rule>
+        <rule filter="ELSE" label="Rest" symbol="3"/>
+      </rules><symbols>{}{}{}{}</symbols></renderer-v2></qgis>"#,
+        marker(0),
+        marker(1),
+        marker(2),
+        marker(3)
+    );
+    let s = read_style(&qml, "points", &mut Report::default()).unwrap();
+    let mut l = rule_points(&[("a", 1, "q"), ("b", 1, "q"), ("c", 1, "q")]);
+    s.apply(&mut l);
+    let Some(Renderer::Unique { classes, other, .. }) = &s.renderer else { panic!("{:?}", s.renderer) };
+    let fill = |key: Option<String>| key.map_or(other.fill, |k| classes.iter().find(|c| c.0 == k).unwrap().1.fill);
+    let drawn: Vec<Rgba> = rule_classes(&l, None).into_iter().map(fill).collect();
+    // What a rule switched off would have drawn is the else rule's.
+    assert_eq!(drawn, [Rgba::rgb(3, 0, 0), Rgba::rgb(1, 0, 0), Rgba::rgb(3, 0, 0)]);
+}
+
+#[test]
 fn rules_past_what_one_expression_holds_are_drawn_with_the_first_and_noted() {
     let rules: String =
         (0..300).map(|i| format!(r#"<rule filter="&quot;value&quot; = {i} AND upper(&quot;kind&quot;) = 'A'" symbol="0"/>"#)).collect();
