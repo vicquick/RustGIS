@@ -11,9 +11,9 @@ use std::sync::Arc;
 
 use crate::Canvas;
 use rustgis_geom::Coord;
-use rustgis_map::fills::{FillLayer, FillPattern};
-use rustgis_map::{Marker, Rgba, Symbol};
-use tiny_skia::{FillRule, Paint, Pixmap, Transform};
+use rustgis_map::fills::{FillLayer, FillPattern, HatchDash};
+use rustgis_map::{LineStroke, Marker, Rgba, Symbol};
+use tiny_skia::{FillRule, Paint, Pixmap, StrokeDash, Transform};
 
 use crate::{Ctx, paint};
 
@@ -124,16 +124,18 @@ impl Ctx<'_> {
         pm.fill_path(path, &fill, FillRule::EvenOdd, Transform::identity(), None);
     }
 
-    /// A point on the first line of a hatch aligned to the feature, as QGIS lays it: a line's
-    /// width before the topmost point (across the lines) of `ring`, its part in the view with a
-    /// tenth of the view's size round it. `None` where none of it is there.
+    /// Where the first line of a hatch aligned to the feature starts, as QGIS lays it: a line's
+    /// width before the topmost point (across the lines) of `ring` and before its leftmost one
+    /// (along them), its part in the view with a tenth of the view's size round it. `None` where none of it is there.
     fn hatch_start(&self, ring: &[(f64, f64)], angle: f32, width: f32) -> Option<(f64, f64)> {
         let (w, h) = self.view.pixel_size();
         let (w, h) = (f64::from(w), f64::from(h));
         let ring = crate::clip_ring(ring, &rustgis_geom::Extent { min_x: -w / 10.0, min_y: -h / 10.0, max_x: w * 1.1, max_y: h * 1.1 });
         let (nx, ny) = f64::from(angle).to_radians().sin_cos();
-        let top = ring.iter().map(|p| p.0 * nx + p.1 * ny).min_by(f64::total_cmp)? - f64::from(width * self.ppp);
-        Some((top * nx, top * ny))
+        let width = f64::from(width * self.ppp);
+        let top = ring.iter().map(|p| p.0 * nx + p.1 * ny).min_by(f64::total_cmp)? - width;
+        let left = ring.iter().map(|p| p.0 * ny - p.1 * nx).min_by(f64::total_cmp)? - width;
+        Some((top * nx + left * ny, top * ny - left * nx))
     }
 
     /// `ring`'s box in device pixels before any clipping, held within ±10⁷ (a gradient's box when
@@ -206,7 +208,7 @@ fn reduce(v: f64, m: f64) -> f32 {
 /// tangent so even a long, narrow polygon needs only the lines that cross its box.
 /// Beyond 50 000 lines use the bounded tile, as for other patterns.
 fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> bool {
-    let FillPattern::Hatch { angle, spacing, width, offset, .. } = pattern else { return false };
+    let FillPattern::Hatch { angle, spacing, width, offset, dash, .. } = pattern else { return false };
     let period = f64::from(spacing * ppp);
     let width = width * ppp;
     if !(period.is_finite() && period > 0.0 && width.is_finite() && width > 0.0) {
@@ -227,20 +229,36 @@ fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, c
     }
     let along = x * ny - y * nx;
     let reach = span(ny, nx) + 1.0;
+    // A dashed line starts where a round of its dashes does, counted from the origin.
+    let round: f64 = dash.iter().flat_map(|d| d.steps.even_steps()).map(|s| f64::from(s * ppp)).sum();
+    let start = if round > 0.0 {
+        let zero = origin.0 * ny - origin.1 * nx;
+        zero + ((along - reach - f64::from(width) - zero) / round).floor() * round
+    } else {
+        along - reach
+    };
     let mut lines = tiny_skia::PathBuilder::new();
     for i in 0..(last - first + 1.0) as usize {
         let d = phase + (first + i as f64) * period;
         let point = |t: f64| ((nx * d + ny * t) as f32, (ny * d - nx * t) as f32);
-        let (a, b) = point(along - reach);
+        let (a, b) = point(start);
         let (c, e) = point(along + reach);
         lines.move_to(a, b);
         lines.line_to(c, e);
     }
     if let Some(lines) = lines.finish() {
         let c = tiny_skia::Color::from_rgba8(color.r(), color.g(), color.b(), color.a());
-        pm.hatch_lines(path, lines, c, width);
+        // (Too fine or too many dashes: solid, as a stroke's.)
+        let dashed = dash.and_then(|d| lines.dash(&StrokeDash::new(crate::dash_steps(&d.steps, ppp, &lines)?, 0.0)?, 1.0));
+        let cap = dash.map_or(tiny_skia::LineCap::Butt, |d| dash_cap(d, width).line_cap);
+        pm.hatch_lines(path, dashed.unwrap_or(lines), c, width, cap);
     }
     true
+}
+
+/// The stroke, `width` pixels wide, that draws a hatch's dashes.
+fn dash_cap(d: HatchDash, width: f32) -> tiny_skia::Stroke {
+    crate::line_stroke(&LineStroke { cap: d.cap, ..LineStroke::default() }, width)
 }
 
 /// `pattern`'s tile in `color` at `ppp` pixels a point, and the transform that repeats it with
@@ -248,20 +266,38 @@ fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, c
 fn pattern_tile(pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> Option<(Arc<Pixmap>, Transform)> {
     match pattern {
         FillPattern::Solid | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
-        FillPattern::Hatch { angle, spacing, width, offset, .. } => {
-            // A tile a few pixels across and a period high, its line along the middle, turned to
-            // the angle (anticlockwise from east; the screen's y runs down).
+        FillPattern::Hatch { angle, spacing, width, offset, dash, .. } => {
+            // A tile a few pixels across (a round of its dashes) and a period high, its line along
+            // the middle, turned to the angle (anticlockwise from east; the screen's y runs down).
             let period = spacing * ppp;
-            let k = (MAX_TILE_PX / period).min(1.0);
+            let steps: Vec<f32> = dash.iter().flat_map(|d| d.steps.even_steps()).map(|s| s * ppp).collect();
+            // (A round under a pixel is drawn solid, as a stroke's.)
+            let dash = dash.filter(|_| steps.iter().sum::<f32>() >= 1.0);
+            let round = if dash.is_some() { steps.iter().sum() } else { 4.0 };
+            let k = (MAX_TILE_PX / period.max(round)).min(1.0);
             let h = (period * k).ceil().max(1.0);
+            let across = if dash.is_some() { (round * k).ceil().max(1.0) } else { 4.0 };
             let tile = tile(
                 &key(&pattern, color, ppp),
                 || true,
-                4.0,
+                across,
                 h,
                 |pm| {
                     let w = (width * ppp * k).max(0.0);
                     let mid = h / 2.0;
+                    if let Some(d) = dash {
+                        // From a round before the tile to one after it, so the dashes' ends reach
+                        // across its edges.
+                        let mut line = tiny_skia::PathBuilder::new();
+                        line.move_to(-round * k, mid);
+                        line.line_to(2.0 * round * k, mid);
+                        let steps = StrokeDash::new(steps.iter().map(|s| s * k).collect(), 0.0);
+                        if let (Some(line), Some(steps)) = (line.finish(), steps) {
+                            let stroke = tiny_skia::Stroke { dash: Some(steps), ..dash_cap(d, w) };
+                            pm.stroke_path(&line, &paint(color, 1.0), &stroke, Transform::from_scale(across / (round * k), 1.0), None);
+                        }
+                        return;
+                    }
                     if let Some(r) = tiny_skia::Rect::from_ltrb(-1.0, mid - w / 2.0, 5.0, mid + w / 2.0) {
                         pm.fill_rect(r, &paint(color, 1.0), Transform::identity(), None);
                     }
@@ -270,8 +306,11 @@ fn pattern_tile(pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64))
             let rad = -angle.to_radians();
             // The lattice across the lines (their normal) through the origin, shifted by the offset.
             let (nx, ny) = (-f64::from(rad.sin()), f64::from(rad.cos()));
-            let across = reduce(origin.0 * nx + origin.1 * ny + f64::from(offset * ppp), f64::from(period));
-            let t = Transform::from_scale(1.0, period / h).post_translate(0.0, across - period / 2.0).post_rotate(rad.to_degrees());
+            let shift = reduce(origin.0 * nx + origin.1 * ny + f64::from(offset * ppp), f64::from(period));
+            // Along them, a dashed line's first dash at the origin.
+            let along = if dash.is_some() { reduce(origin.0 * ny - origin.1 * nx, f64::from(round)) } else { 0.0 };
+            let t =
+                Transform::from_scale(round / across, period / h).post_translate(along, shift - period / 2.0).post_rotate(rad.to_degrees());
             Some((tile, t))
         }
         FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
@@ -333,7 +372,16 @@ pub(crate) fn tint(fills: &[FillLayer], feature: Rgba) -> Rgba {
             FillPattern::Gradient { color2, ref stops, discrete, .. } | FillPattern::Shapeburst { color2, ref stops, discrete, .. } => {
                 over(crate::gradient_fill::average(c, color2, stops, discrete), 1.0)
             }
-            FillPattern::Hatch { spacing, width, .. } => over(c, per(width, spacing)),
+            FillPattern::Hatch { spacing, width, dash, .. } => {
+                // A dash covers its length and, but for flat ends, about a line's width more.
+                let part = dash.map_or(1.0, |d| {
+                    let steps = d.steps.even_steps();
+                    let ends = if d.cap == rustgis_map::LineCap::Butt { 0.0 } else { width };
+                    let ink: f32 = steps.iter().step_by(2).map(|s| s + ends).sum();
+                    per(ink, steps.iter().sum()).min(1.0)
+                });
+                over(c, per(width, spacing) * part);
+            }
             FillPattern::Dots { marker, size, outline, outline_width, spacing, .. } => {
                 // As drawn: at least a point across; a square covers its whole box, the other
                 // shapes about a circle's share of it.
@@ -374,16 +422,27 @@ pub(crate) fn tint(fills: &[FillLayer], feature: Rgba) -> Rgba {
 struct Key {
     bits: [u32; 11],
     marker: Option<Marker>,
+    /// A hatch's dashes, by their bits, and their ends.
+    dash: Option<([u32; rustgis_map::symbology::MAX_DASH_STEPS], rustgis_map::LineCap)>,
 }
 
 /// The cache key of a tile (made for each polygon drawn: no allocation).
 fn key(pattern: &FillPattern, color: Rgba, ppp: f32) -> Key {
     let mut bits = [0; 11];
+    let mut dashes = None;
     bits[..3].copy_from_slice(&[u32::from_le_bytes(color.0), ppp.to_bits(), u32::from(crate::antialiased())]);
     let marker = match *pattern {
         FillPattern::Solid | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
-        FillPattern::Hatch { spacing, width, .. } => {
+        FillPattern::Hatch { spacing, width, dash, .. } => {
             bits[3..6].copy_from_slice(&[1, spacing.to_bits(), width.to_bits()]);
+            dashes = dash.map(|d| {
+                // (An unused step is no number a used one can be.)
+                let mut steps = [u32::MAX; rustgis_map::symbology::MAX_DASH_STEPS];
+                for (to, step) in steps.iter_mut().zip(d.steps.steps()) {
+                    *to = step.to_bits();
+                }
+                (steps, d.cap)
+            });
             None
         }
         FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, .. } => {
@@ -397,7 +456,7 @@ fn key(pattern: &FillPattern, color: Rgba, ppp: f32) -> Key {
             Some(marker)
         }
     };
-    Key { bits, marker }
+    Key { bits, marker, dash: dashes }
 }
 
 /// The tile `key` names, drawn by `draw` on a `w` × `h` pixel picture the first time; `None` for
@@ -459,7 +518,13 @@ mod tests {
 
     #[test]
     fn a_full_tile_cache_lets_its_oldest_go_and_keeps_the_rest() {
-        let hatch = |i: u32| key(&FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false }, Rgba(i.to_le_bytes()), 1.0);
+        let hatch = |i: u32| {
+            key(
+                &FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false, dash: None },
+                Rgba(i.to_le_bytes()),
+                1.0,
+            )
+        };
         let kept = |i: u32| TILES.with(|t| t.borrow().by_key.contains_key(&hatch(i)));
         for i in 0..=MAX_TILES as u32 {
             assert!(tile(&hatch(i), || true, 4.0, 4.0, |_| {}).is_some());
@@ -520,8 +585,11 @@ mod tests {
         // A solid fill is its colour; one over another hides it.
         assert_eq!(tint(&[solid(white), solid(red)], white), red);
         // Hatch lines 1.5 wide every 6 cover a quarter: a quarter of red over white.
-        let hatch =
-            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false } };
+        let hatch = FillLayer {
+            level: None,
+            color: Some(red),
+            pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false, dash: None },
+        };
         let t = tint(&[solid(white), hatch], white);
         assert_eq!((t.r(), t.a()), (255, 255));
         assert!((i32::from(t.g()) - 191).abs() <= 1, "{t:?}");
@@ -582,7 +650,7 @@ mod tests {
 fn recorded_hatch_is_a_clipped_stroke_in_pdf() {
     let mut canvas = Canvas::recording(100, 100).unwrap();
     let path = tiny_skia::PathBuilder::from_rect(tiny_skia::Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
-    let hatch = FillPattern::Hatch { angle: 35.0, spacing: 6.0, width: 1.0, offset: 2.0, by_feature: false };
+    let hatch = FillPattern::Hatch { angle: 35.0, spacing: 6.0, width: 1.0, offset: 2.0, by_feature: false, dash: None };
     assert!(record_hatch(&mut canvas, &path, hatch, Rgba::rgb(20, 40, 60), 1.0, (123.0, -456.0)));
     let drawing = canvas.into_drawing().unwrap();
     assert!(drawing.cost() > 0);

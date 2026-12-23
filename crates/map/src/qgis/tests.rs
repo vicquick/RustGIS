@@ -531,8 +531,24 @@ fn pattern_fills_carry_over_as_stacked_fills() {
     );
     // Aligned to the feature as QGIS does unless told the viewport.
     let aligned = |xml: &str| matches!(read(xml).0[0].pattern, FillPattern::Hatch { by_feature: true, .. });
-    let to = |v: &str| lines.replacen("<Option name=\"offset\"", &format!("<Option name=\"coordinate_reference\" value=\"{v}\"/><Option name=\"offset\""), 1);
+    let to = |v: &str| {
+        lines.replacen(
+            "<Option name=\"offset\"",
+            &format!("<Option name=\"coordinate_reference\" value=\"{v}\"/><Option name=\"offset\""),
+            1,
+        )
+    };
     assert!(aligned(lines) && aligned(&to("feature")) && !aligned(&to("viewport")));
+    // Its line's dashes and their ends.
+    let dashed = lines.replace("<Option name=\"line_width\"", "<Option name=\"use_custom_dash\" value=\"1\"/><Option name=\"customdash\" value=\"1;2\"/><Option name=\"customdash_unit\" value=\"MM\"/><Option name=\"capstyle\" value=\"round\"/><Option name=\"line_width\"");
+    let (fills, _, report) = read(&dashed);
+    let FillPattern::Hatch { dash: Some(dash), .. } = fills[0].pattern else { panic!("{fills:?}") };
+    assert!(
+        dash.steps.steps().iter().zip([mm(1.0), mm(2.0)]).all(|(a, b)| (a - b).abs() < 1e-3) && dash.steps.steps().len() == 2,
+        "{dash:?}"
+    );
+    assert_eq!(dash.cap, crate::LineCap::Round);
+    assert!(!report.notes.iter().any(|n| n.text.contains("drawn solid")), "{:?}", report.notes);
     // QGIS 3 saves the angle as `angle` (QGIS 2 as `lineangle`).
     let (fills, ..) = read(&lines.replace("lineangle", "angle").replace("\"30\"", "\"90\""));
     assert!(matches!(fills[0].pattern, FillPattern::Hatch { angle: 90.0, .. }), "{fills:?}");
