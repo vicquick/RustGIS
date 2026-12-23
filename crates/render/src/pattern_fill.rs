@@ -66,6 +66,10 @@ impl Ctx<'_> {
             let color = f.color.unwrap_or(s.fill);
             match f.pattern {
                 FillPattern::Solid => pm.fill_path(&path, &paint(color, 1.0), FillRule::EvenOdd, Transform::identity(), None),
+                FillPattern::Shifted { offset: [x, y] } => {
+                    let moved = Transform::from_translate(x * self.ppp, y * self.ppp);
+                    pm.fill_path(&path, &paint(color, 1.0), FillRule::EvenOdd, moved, None);
+                }
                 FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => {
                     // Each part shaded on its own, in its own box, as QGIS shades a multi-part
                     // feature (France's gradient in France, not across to French Guiana).
@@ -186,7 +190,7 @@ fn reduce(v: f64, m: f64) -> f32 {
 /// its lattice through `origin` (device pixels); `None` for a pattern of no size.
 fn pattern_tile(pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> Option<(Arc<Pixmap>, Transform)> {
     match pattern {
-        FillPattern::Solid | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
+        FillPattern::Solid | FillPattern::Shifted { .. } | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
         FillPattern::Hatch { angle, spacing, width, offset } => {
             // A tile a few pixels across and a period high, its line along the middle, turned to
             // the angle (anticlockwise from east; the screen's y runs down).
@@ -268,7 +272,7 @@ pub(crate) fn tint(fills: &[FillLayer], feature: Rgba) -> Rgba {
     for f in fills.iter().filter(|f| f.draws(feature)) {
         let c = f.color.unwrap_or(feature);
         match f.pattern {
-            FillPattern::Solid => over(c, 1.0),
+            FillPattern::Solid | FillPattern::Shifted { .. } => over(c, 1.0),
             FillPattern::Gradient { color2, ref stops, discrete, .. } | FillPattern::Shapeburst { color2, ref stops, discrete, .. } => {
                 over(crate::gradient_fill::average(c, color2, stops, discrete), 1.0)
             }
@@ -320,7 +324,7 @@ fn key(pattern: &FillPattern, color: Rgba, ppp: f32) -> Key {
     let mut bits = [0; 11];
     bits[..3].copy_from_slice(&[u32::from_le_bytes(color.0), ppp.to_bits(), u32::from(crate::antialiased())]);
     let marker = match *pattern {
-        FillPattern::Solid | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
+        FillPattern::Solid | FillPattern::Shifted { .. } | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
         FillPattern::Hatch { spacing, width, .. } => {
             bits[3..6].copy_from_slice(&[1, spacing.to_bits(), width.to_bits()]);
             None
