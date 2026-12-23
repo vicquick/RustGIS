@@ -12,6 +12,7 @@ use std::sync::Arc;
 use crate::Canvas;
 use rustgis_geom::Coord;
 use rustgis_map::fills::{FillLayer, FillPattern};
+use rustgis_map::symbology::{Dash, DashFit};
 use rustgis_map::{Marker, Rgba, Symbol};
 use tiny_skia::{FillRule, Paint, Pixmap, Transform};
 
@@ -47,9 +48,9 @@ thread_local! {
 }
 
 /// A polygon keeps the pattern of its single outline beside its fills.
-pub(crate) fn border(strokes: &[rustgis_map::LineStroke]) -> Option<rustgis_map::symbology::Dash> {
+pub(crate) fn border(strokes: &[rustgis_map::LineStroke]) -> Option<(Dash, DashFit)> {
     match strokes {
-        [one] if one.markers.is_none() && one.arrow.is_none() && one.offset == 0.0 => one.dash,
+        [one] if one.markers.is_none() && one.arrow.is_none() && one.offset == 0.0 => one.dash.map(|d| (d, one.dash_fit)),
         _ => None,
     }
 }
@@ -62,14 +63,7 @@ impl Ctx<'_> {
     }
 
     /// Draw a polygon and its outline on the same path, including the inner rings.
-    pub(crate) fn area(
-        &self,
-        pm: &mut Canvas,
-        polys: &[Vec<Vec<Coord>>],
-        s: &Symbol,
-        fills: &[FillLayer],
-        dash: Option<rustgis_map::symbology::Dash>,
-    ) {
+    pub(crate) fn area(&self, pm: &mut Canvas, polys: &[Vec<Vec<Coord>>], s: &Symbol, fills: &[FillLayer], dash: Option<(Dash, DashFit)>) {
         let Some(path) = self.polygon_path(polys) else { return };
         if dash.is_some() && fills.is_empty() && s.fill.a() > 0 && !self.wireframe {
             pm.fill_path(&path, &paint(s.fill, 1.0), FillRule::EvenOdd, Transform::identity(), None);
@@ -133,9 +127,11 @@ impl Ctx<'_> {
             }
         }
         if s.stroke.a() > 0 {
-            if let Some(d) = dash {
-                let dash = self.dash(&d, &path).and_then(|v| tiny_skia::StrokeDash::new(v, 0.0));
-                if dash.is_none() {
+            if let Some((d, fit)) = dash {
+                let steps = self.dash(&d, &path);
+                let fitted = steps.as_ref().filter(|_| !fit.is_off()).and_then(|v| crate::dash_fit::fitted(&path, v, fit));
+                let dash = steps.filter(|_| fitted.is_none()).and_then(|v| tiny_skia::StrokeDash::new(v, 0.0));
+                if dash.is_none() && fitted.is_none() {
                     crate::approximations::dashes_drawn_solid();
                 }
                 let stroke = tiny_skia::Stroke {
@@ -144,7 +140,7 @@ impl Ctx<'_> {
                     dash,
                     ..Default::default()
                 };
-                pm.stroke_path(&path, &paint(s.stroke, 1.0), &stroke, Transform::identity(), None);
+                pm.stroke_path(fitted.as_ref().unwrap_or(&path), &paint(s.stroke, 1.0), &stroke, Transform::identity(), None);
             } else {
                 self.outline(pm, &path, &paint(s.stroke, 1.0), s.stroke_width);
             }

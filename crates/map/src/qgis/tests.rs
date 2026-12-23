@@ -457,6 +457,24 @@ fn merged_categories_and_dashes_carry_over() {
     assert!(!report.notes.iter().any(|n| n.text.contains("dash")), "{:?}", report.notes);
 }
 
+/// A polygon's dashed outline keeps how QGIS fits its dashes; the corner setting does nothing alone.
+#[test]
+fn a_dashed_outlines_fit_is_read() {
+    use crate::symbology::DashFit;
+    for (align, corners, want) in [("1", "1", DashFit::Corners), ("1", "0", DashFit::Ends), ("0", "1", DashFit::Off)] {
+        let qml = format!(
+            r#"<qgis version="4.2.3"><renderer-v2 type="singleSymbol"><symbols><symbol type="fill" name="0" alpha="1">
+            <layer class="SimpleLine" enabled="1"><Option type="Map"><Option name="line_color" value="10,0,0,255"/>
+            <Option name="line_width" value="1"/><Option name="use_custom_dash" value="1"/><Option name="customdash" value="2;1"/>
+            <Option name="align_dash_pattern" value="{align}"/><Option name="tweak_dash_pattern_on_corners" value="{corners}"/>
+            </Option></layer></symbol></symbols></renderer-v2></qgis>"#
+        );
+        let s = read_style(&qml, "Border", &mut Report::default()).unwrap();
+        let strokes = s.line_strokes.as_deref().unwrap();
+        assert_eq!((strokes.len(), strokes[0].dash.is_some(), strokes[0].dash_fit), (1, true, want));
+    }
+}
+
 /// Pattern fills as stacked fills: a simple fill's hatched brushes as Qt draws them, line and point
 /// pattern fills in their units, several fills bottom first; one plain colour stays the symbol's
 /// fill alone, as before; a class's fills go with its class.
