@@ -1630,6 +1630,8 @@ fn simple_labels_read_back_as_written() {
     c.by.angle = Some("\"turn\"".into());
     let written = write_style(&l).unwrap();
     assert!(written.text.contains("labelsEnabled=\"1\"") && written.text.contains("<labeling type=\"simple\">"), "{}", written.text);
+    // Its halo as the pen QGIS strokes the letters with, twice as wide as it reaches.
+    assert!(written.text.contains("bufferSize=\"3\""), "{}", written.text);
     // Its weight as QGIS's label priority, its features no obstacle (RustGIS's default).
     assert!(written.text.contains("priority=\"8\"") && written.text.contains("obstacle=\"0\""), "{}", written.text);
     let (back, report) = round_trip(&l);

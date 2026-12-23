@@ -190,7 +190,8 @@ fn text_style(out: &mut String, pad: &str, c: &LabelClass, said: &mut Said) {
         color(c.color),
     );
     // Its halo as QGIS's buffer: its own colour, else the one RustGIS picks to stand out from the
-    // text's colour; its own width, else as far as RustGIS draws one.
+    // text's colour; its own width, else as far as RustGIS draws one. QGIS's size is
+    // its pen's, half of which shows beyond the letters.
     let halo = c.halo_color.unwrap_or_else(|| auto_halo(c.color));
     let width = c.halo_width.map_or(DRAWN_HALO, f64::from);
     let _ = writeln!(
@@ -198,7 +199,7 @@ fn text_style(out: &mut String, pad: &str, c: &LabelClass, said: &mut Said) {
         "{pad}    <text-buffer bufferDraw=\"{}\" bufferColor=\"{}\" bufferOpacity=\"1\" bufferSize=\"{}\" bufferSizeUnits=\"Point\" bufferJoinStyle=\"128\" bufferNoFill=\"1\" bufferBlendMode=\"0\"/>",
         u8::from(c.halo),
         color(halo),
-        num(width),
+        num(2.0 * width),
     );
     if let Some(b) = &c.background {
         background(out, pad, b);
