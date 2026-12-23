@@ -520,6 +520,13 @@ names the layer and how many lines. By command, `"dash"` on a stroke (`null` for
 layer.lineStrokes={"layer":"Paths","strokes":[{"color":"#000000","width":1.2,"cap":"flat","dash":[6,3]}]}
 ```
 
+`"dashFit"` fits the pattern to the line, as QGIS's **Align dash pattern to line length** does:
+`"ends"` squeezes or stretches it so each line begins and ends with a dash, `"corners"` does so
+between a line's sharp corners (turns of more than 45°) too, with a dash over each, and `"off"`
+(the default) keeps the lengths as given. A line that runs far past the map's edge is drawn with
+the lengths as given. QGIS projects and styles bring the setting with them, for lines and for
+polygons' outlines.
+
 By default, each feature draws its whole stack in turn, so where two roads meet, the second one's
 casing cuts across the first one's core. **Draw strokes in levels** (symbol levels) draws all
 stacked strokes at a lower level before those at a higher one, so the casings join underneath

@@ -7626,6 +7626,7 @@ fn stroke_json(st: &LineStroke) -> Value {
         "join": st.join.code(),
         "level": st.level,
         "dash": st.dash.map(|d| d.steps().to_vec()),
+        "dashFit": st.dash_fit.code(),
         "markers": st.markers.map(|m| markers_json(&m)),
         "arrow": st.arrow.map(|a| arrow_json(&a)),
     })
@@ -7659,6 +7660,7 @@ fn stroke_changes(cur: LineStroke, was: LineStroke, new: LineStroke) -> LineStro
         join: pick(cur.join, was.join, new.join),
         level: pick(cur.level, was.level, new.level),
         dash: pick(cur.dash, was.dash, new.dash),
+        dash_fit: pick(cur.dash_fit, was.dash_fit, new.dash_fit),
         markers: pick(cur.markers, was.markers, new.markers),
         arrow: pick(cur.arrow, was.arrow, new.arrow),
     }

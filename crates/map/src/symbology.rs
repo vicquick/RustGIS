@@ -415,6 +415,36 @@ impl LineCap {
     }
 }
 
+/// How a stroke's dashes are fitted to its line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DashFit {
+    /// The pattern as long as given, from the line's start to wherever it ends.
+    #[default]
+    Off,
+    /// Squeezed or stretched so each line begins and ends with a dash.
+    Ends,
+    /// So between a line's sharp corners (a turn of more than 45°) too, with a dash over each.
+    Corners,
+}
+
+impl DashFit {
+    pub const ALL: [DashFit; 3] = [DashFit::Off, DashFit::Ends, DashFit::Corners];
+    pub fn code(self) -> &'static str {
+        match self {
+            DashFit::Off => "off",
+            DashFit::Ends => "ends",
+            DashFit::Corners => "corners",
+        }
+    }
+    pub fn from_code(s: &str) -> Option<DashFit> {
+        DashFit::ALL.into_iter().find(|f| f.code().eq_ignore_ascii_case(s.trim()))
+    }
+    /// Whether it leaves the pattern as given (and so out of a project file).
+    pub fn is_off(&self) -> bool {
+        *self == DashFit::Off
+    }
+}
+
 /// How a stroke turns at a vertex.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum LineJoin {
@@ -557,6 +587,9 @@ pub struct LineStroke {
     /// Dashed: the pattern along the line, in points; `None` is a solid line.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "de_stroke_dash")]
     pub dash: Option<Dash>,
+    /// How the pattern is fitted to the line.
+    #[serde(default, skip_serializing_if = "DashFit::is_off")]
+    pub dash_fit: DashFit,
     /// Markers or hash marks along the line instead of the stroke: in the stroke's colour, the
     /// width their outline's (a hash mark's line's), shifted sideways by its offset. Cap, join
     /// and dash don't apply.
@@ -604,6 +637,7 @@ impl Default for LineStroke {
             join: LineJoin::Round,
             level: None,
             dash: None,
+            dash_fit: DashFit::Off,
             markers: None,
             arrow: None,
         }

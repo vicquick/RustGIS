@@ -363,6 +363,18 @@ fn odd_dash_patterns_are_written_as_drawn() {
     }
 }
 
+/// How a stroke's dashes are fitted to its line is written as QGIS's two settings and read back.
+#[test]
+fn fitted_dashes_round_trip() {
+    for dash_fit in crate::symbology::DashFit::ALL {
+        let mut l = layer(GeometryType::Polyline);
+        l.line_strokes = vec![LineStroke { dash: Dash::new(&[6.0, 3.0]), dash_fit, ..LineStroke::default() }];
+        let (back, report) = round_trip(&l);
+        assert!(report.notes.is_empty(), "{:?}", report.notes);
+        assert_eq!(back.line_strokes.iter().map(|s| s.dash_fit).collect::<Vec<_>>(), [dash_fit]);
+    }
+}
+
 /// A style past the room it may take is stopped, not written whole.
 #[test]
 fn a_style_past_its_room_is_stopped() {

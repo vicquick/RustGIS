@@ -20,8 +20,8 @@ use crate::effects::Blend;
 use crate::fills::{FillLayer, FillPattern, GradientPoint, GradientShape, Spread, Stops};
 use crate::symbol_by::{SizeBy, SizeScaling};
 use crate::symbology::{
-    ArrowHalf, ArrowHeads, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_LINE_MARKER_SIZE, MAX_MARKER_INTERVAL,
-    MAX_STROKE_OFFSET, MIN_MARKER_SIZE, Marker, OTHER_VALUES, Placements, range_label,
+    ArrowHalf, ArrowHeads, DashFit, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_LINE_MARKER_SIZE,
+    MAX_MARKER_INTERVAL, MAX_STROKE_OFFSET, MIN_MARKER_SIZE, Marker, OTHER_VALUES, Placements, range_label,
 };
 use crate::{Layer, Renderer, Rgba, Symbol};
 
@@ -1125,6 +1125,8 @@ fn simple_line(st: &LineStroke, s: &Symbol) -> Vec<(&'static str, String)> {
             props.push(("use_custom_dash", "1".into()));
             props.push(("customdash", d.even_steps().iter().map(|v| mm(*v)).collect::<Vec<_>>().join(";")));
             props.push(("customdash_unit", "MM".into()));
+            props.push(("align_dash_pattern", if st.dash_fit.is_off() { "0" } else { "1" }.into()));
+            props.push(("tweak_dash_pattern_on_corners", if st.dash_fit == DashFit::Corners { "1" } else { "0" }.into()));
         }
         None => props.push(("use_custom_dash", "0".into())),
     }

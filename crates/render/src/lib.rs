@@ -12,6 +12,7 @@ mod bands;
 mod block;
 pub mod cancel;
 mod canvas;
+mod dash_fit;
 mod diagrams;
 mod effects;
 pub mod families;
@@ -1532,6 +1533,16 @@ impl Ctx<'_> {
                 }
                 _ => Vec::new(),
             };
+            // Fitted to the whole line only: a cut one's pieces would each be fitted to themselves,
+            // their dashes moving as the map pans.
+            let fitted = match &steps {
+                Some(steps) if !st.dash_fit.is_off() && pieces.is_empty() => dash_fit::fitted(drawn, steps, st.dash_fit),
+                _ => None,
+            };
+            if let Some(dashes) = &fitted {
+                pm.stroke_path(dashes, &paint(c, 1.0), &stroke, Transform::identity(), None);
+                continue;
+            }
             match steps {
                 Some(steps) if !pieces.is_empty() => {
                     for (piece, at) in &pieces {
@@ -25046,6 +25057,39 @@ mod tests {
         render(&mut m, &view).unwrap();
         let said = approximations::take();
         assert!(said.len() == 1 && said[0].starts_with("road: 1 dashed line(s) drawn solid"), "{said:?}");
+    }
+
+    #[test]
+    fn fitted_dashes_end_lines_and_turn_corners_with_a_dash() {
+        use rustgis_map::symbology::{Dash, DashFit};
+        // A square of 120 pixels: a round of 50 doesn't fit its sides, so as given they end anywhere.
+        let half = 60.0;
+        let square = |k: f64| [(-k, k), (k, k), (k, -k), (-k, -k), (-k, k)].map(|(x, y)| rustgis_geom::merc_to_lonlat(Coord::new(x, y)));
+        let camera = Camera { center: Coord::new(0.0, 0.0), res: 1.0, bearing: 0.0, pitch: 0.0 };
+        let view = View { width: 200.0, height: 200.0, pixels_per_point: 1.0, camera, sky: false };
+        for polygon in [true, false] {
+            let mut m = Map::new("Map");
+            m.basemap = rustgis_map::Basemap::Blank;
+            let kind = if polygon { GeometryType::Polygon } else { GeometryType::Polyline };
+            let mut d = Dataset::new("border", kind, vec![]);
+            let ring = vec![square(half).to_vec()];
+            d.push(Some(if polygon { Geometry::Polygon(vec![ring]) } else { Geometry::Line(ring) }), vec![]);
+            let id = m.add_dataset(d);
+            let s = Symbol { fill: Rgba::new(0, 0, 0, 0), stroke: Rgba::rgb(0, 0, 0), stroke_width: 4.0, ..Symbol::default_for(kind, 0) };
+            m.layer_mut(id).unwrap().renderer = rustgis_map::Renderer::Single(s);
+            let mut dark = |dash_fit: DashFit| {
+                let cap = rustgis_map::LineCap::Butt;
+                m.layer_mut(id).unwrap().line_strokes =
+                    vec![rustgis_map::LineStroke { dash: Dash::new(&[30.0, 20.0]), dash_fit, cap, ..Default::default() }];
+                let r = render(&mut m, &view).unwrap();
+                let at = |x: u32, y: u32| r.pixmap.pixel(x, y).unwrap().red() < 128;
+                // The middle of the right side, and beside its corners.
+                [at(160, 60), at(160, 100), at(160, 140), at(160, 81), at(160, 119)]
+            };
+            // 30 + 20 + 30 + 20 + 30 = 130 squeezed into each side: gaps at 28..46 and 74..92 of 120.
+            assert_eq!(dark(DashFit::Corners), [true, true, true, false, false], "polygon: {polygon}");
+            assert_ne!(dark(DashFit::Off), [true, true, true, false, false], "polygon: {polygon}");
+        }
     }
 
     #[test]

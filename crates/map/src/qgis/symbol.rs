@@ -10,9 +10,9 @@ use crate::Rgba;
 use crate::fills::{FillLayer, FillPattern, GradientPoint, GradientShape, Spread, Stop, Stops};
 use crate::symbol_by::{MAX_SIZE, SizeBy, SizeScaling, SymbolBy};
 use crate::symbology::{
-    ArrowHalf, ArrowHeads, Dash, Glyph, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_ARROW_SIZE, MAX_DASH_STEPS,
-    MAX_MARKER_INTERVAL, MAX_PICTURES, MAX_PICTURES_BYTES, MAX_STROKE_OFFSET, MAX_STROKE_WIDTH, MAX_STROKES, Marker, MarkerRotation,
-    Picture, Placements, Symbol,
+    ArrowHalf, ArrowHeads, Dash, DashFit, Glyph, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_ARROW_SIZE,
+    MAX_DASH_STEPS, MAX_MARKER_INTERVAL, MAX_PICTURES, MAX_PICTURES_BYTES, MAX_STROKE_OFFSET, MAX_STROKE_WIDTH, MAX_STROKES, Marker,
+    MarkerRotation, Picture, Placements, Symbol,
 };
 use rustgis_data::loss::LossCode;
 
@@ -575,6 +575,16 @@ fn dash(p: &[(String, String)], key: &str, width: f32, reference: Option<f64>, l
     d
 }
 
+/// How QGIS fits a simple line's dashes to it (`align_dash_pattern`, and at sharp corners
+/// `tweak_dash_pattern_on_corners`, which does nothing alone).
+fn dash_fit(p: &[(String, String)]) -> DashFit {
+    match (prop(p, "align_dash_pattern"), prop(p, "tweak_dash_pattern_on_corners")) {
+        (Some("1"), Some("1")) => DashFit::Corners,
+        (Some("1"), _) => DashFit::Ends,
+        _ => DashFit::Off,
+    }
+}
+
 /// A Qt brush's hatch lines (QGIS's simple fill styles), as (angle anticlockwise from east, points
 /// across between lines): 1 px lines 8 px apart, the diagonals 8 px apart along a row (measured on
 /// QGIS 4.2.3 at 96 dpi: `b_diagonal` rises to the right, `f_diagonal` falls).
@@ -655,7 +665,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                         if on && shown {
                             outline_over(shown_pass, pass, (stroke, width), (s, w), layer, report);
                         }
-                        border = dash(p, "outline_style", w, reference, layer, report);
+                        border = dash(p, "outline_style", w, reference, layer, report).map(|d| (d, DashFit::Off));
                         (stroke, width, shown, outline_pass) = (s, w, on, pass);
                         if on {
                             shown_pass = pass;
@@ -675,7 +685,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                         if on && shown {
                             outline_over(shown_pass, pass, (stroke, width), (s, w), layer, report);
                         }
-                        border = dash(p, "line_style", w, reference, layer, report);
+                        border = dash(p, "line_style", w, reference, layer, report).map(|d| (d, dash_fit(p)));
                         (stroke, width, shown, outline_pass) = (s, w, on, pass);
                         if on {
                             shown_pass = pass;
@@ -813,7 +823,7 @@ fn fill(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
     // (Whether it shows, an expression's colour or width included, `read` decides.)
     let outline_level = levels.then(|| Outline { pass: outline_pass.unwrap_or(top), top });
     // Keep width and colour on the symbol so expressions can still set them.
-    let strokes = border.map(|d| vec![LineStroke { dash: Some(d), ..LineStroke::default() }]).unwrap_or_default();
+    let strokes = border.map(|(d, dash_fit)| vec![LineStroke { dash: Some(d), dash_fit, ..LineStroke::default() }]).unwrap_or_default();
     Converted { symbol, strokes, rotation: None, by: SymbolBy::default(), sized: None, fills: stack, outline_level, effects: Vec::new() }
 }
 
@@ -1042,6 +1052,7 @@ fn line(layers: &[(Node, Props)], reference: Option<f64>, levels: bool, layer: &
                         },
                         level: pass,
                         dash: dash(p, "line_style", width, reference, layer, report),
+                        dash_fit: dash_fit(p),
                         markers: None,
                         arrow: None,
                     }
