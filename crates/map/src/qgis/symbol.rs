@@ -2063,7 +2063,7 @@ fn property_text_within(property: Node, max: usize) -> Option<String> {
     };
     let text = match named("type").map(str::trim) {
         Some("2") => format!("\"{}\"", named("field")?.replace('"', "\"\"")),
-        Some("3") => super::expr::rustgis_scales(named("expression")?.trim()),
+        Some("3") => super::expr::rustgis_scales(&super::expr::ramps(named("expression")?.trim())),
         _ => return None,
     };
     let text = Some(text).filter(|t| !t.is_empty() && t != "\"\"")?;
