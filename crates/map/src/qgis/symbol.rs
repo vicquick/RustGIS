@@ -1423,10 +1423,7 @@ fn marker_mark(
         "SimpleMarker" if hash.is_some() => Marker::Circle,
         "SimpleMarker" => {
             let name = prop(p, "name").unwrap_or("circle");
-            shape_of(name).unwrap_or_else(|| {
-                report.approximated(layer, format!("{name} markers, drawn as circles"));
-                Marker::Circle
-            })
+            shape_of(name).unwrap_or_else(|| other_shape(l, p, name, layer, report))
         }
         "FontMarker" => font_char(p, layer, report)?,
         "RasterMarker" | "SvgMarker" => marker_image(l, p, layer, report).map_or(Marker::Circle, |image| Marker::Picture(image.picture)),
@@ -1445,6 +1442,7 @@ fn marker_mark(
     if matches!(shape, Marker::Picture(_)) && anchored(p) {
         report.approximated(layer, "image markers along lines anchored off their centre, drawn centred");
     }
+    let drawn = (class == "SimpleMarker" && matches!(shape, Marker::Picture(_))).then(|| svg_colours(l).size);
     let fill = prop(p, "color").and_then(color).unwrap_or(Rgba::new(0, 0, 0, 0));
     let outline = if prop(p, "outline_style") == Some("no") { None } else { prop(p, "outline_color").and_then(color) };
     let width = if outline.is_some() { size(p, "outline_width", reference, layer, report).unwrap_or(0.0) } else { 0.0 };
@@ -1452,7 +1450,7 @@ fn marker_mark(
     let (along_x, across) = marker_offset(p, base.rotate, reference, layer, report);
     let markers = LineMarkers {
         mark: if hash.is_some() { LineMark::Hash } else { LineMark::Marker(shape) },
-        size: hash.map_or(length, |h| h.length),
+        size: hash.map_or(drawn.unwrap_or(length), |h| h.length),
         offset_along: 0.0,
         angle: prop(p, "angle").and_then(|a| a.trim().parse::<f32>().ok()).unwrap_or(0.0),
         outline,
@@ -1554,6 +1552,16 @@ fn marker_offset(p: &[(String, String)], rotate: bool, reference: Option<f64>, l
     (super::in_points(x, unit, reference, layer, report), super::in_points(y, unit, reference, layer, report))
 }
 
+/// The mark of simple marker layer `l`'s shape `name`, one RustGIS has none for: its image, or a
+/// circle (noted).
+fn other_shape(l: Node, p: &[(String, String)], name: &str, layer: &str, report: &mut Report) -> Marker {
+    if shape_image(l).is_some() {
+        return marker_image(l, p, layer, report).map_or(Marker::Circle, |image| Marker::Picture(image.picture));
+    }
+    report.approximated(layer, format!("{name} markers, drawn as circles"));
+    Marker::Circle
+}
+
 /// `turned`: the layer's markers turn by a field; `sym_turns`: this symbol node itself turns
 /// (otherwise each layer turns only if it has its own field angle, or an angle expression when
 /// `has_angle_expr` is true).
@@ -1575,7 +1583,7 @@ fn marker(
         let class = l.attribute("class").unwrap_or_default();
         let fill = prop(p, "color").and_then(color);
         let outline = prop(p, "outline_color").and_then(color);
-        let sz = size(p, "size", reference, layer, report).unwrap_or(2.0 * 96.0 / 25.4);
+        let mut sz = size(p, "size", reference, layer, report).unwrap_or(2.0 * 96.0 / 25.4);
         // Its height over its width: an image's own, else a shape's square.
         let mut aspect = 1.0;
         // A line marker: a hash mark.
@@ -1584,10 +1592,7 @@ fn marker(
             "SimpleMarker" if hash.is_some() => Marker::Circle,
             "SimpleMarker" => {
                 let name = prop(p, "name").unwrap_or("circle");
-                shape_of(name).unwrap_or_else(|| {
-                    report.approximated(layer, format!("{name} markers, drawn as circles"));
-                    Marker::Circle
-                })
+                shape_of(name).unwrap_or_else(|| other_shape(*l, p, name, layer, report))
             }
             "FontMarker" => match font_char(p, layer, report) {
                 Some(m) => m,
@@ -1612,8 +1617,9 @@ fn marker(
         let fill = hash.map_or(fill.unwrap_or(Rgba::new(0, 0, 0, 0)), |h| h.color);
         let width = hash.map_or_else(|| size(p, "outline_width", reference, layer, report).unwrap_or(0.0), |h| h.width);
         // A missing SVG outline is transparent even when a field supplies its width.
-        let (fill, outline, width) = if class == "SvgMarker" && matches!(shape, Marker::Picture(_)) {
+        let (fill, outline, width) = if matches!(class, "SvgMarker" | "SimpleMarker") && matches!(shape, Marker::Picture(_)) {
             let c = svg_colours(*l);
+            sz = c.size;
             (c.fill, Some(c.outline), c.outline_width)
         } else {
             (fill, outline, width)
@@ -1702,10 +1708,12 @@ pub(super) fn read_images(root: Node, dir: &str, read: &mut ReadImage, report: &
     // A file's image by its path from the folder (`./a.png` and `a.png` are one).
     let mut files = std::collections::HashMap::<(String, Paint), Result<MarkerImage, String>>::new();
     let layers = root.descendants().filter(|n| n.has_tag_name("layer") && n.attribute("enabled") != Some("0"));
-    for (l, key) in layers.filter_map(|l| Some((l, image_file_key(l.attribute("class")?)?))) {
+    for l in layers.filter(|l| matches!(l.attribute("class"), Some("RasterMarker" | "SvgMarker" | "SimpleMarker"))) {
         let p = props(l);
-        let Some(file) = prop(&p, key).map(str::trim).filter(|f| !f.is_empty()) else { continue };
-        let colours = (l.attribute("class") == Some("SvgMarker")).then(|| svg_colours(l));
+        let shape = shape_image(l);
+        let named = l.attribute("class").and_then(image_file_key).and_then(|key| prop(&p, key));
+        let Some(file) = shape.as_deref().or(named).map(str::trim).filter(|f| !f.is_empty()) else { continue };
+        let colours = (l.attribute("class") != Some("RasterMarker")).then(|| svg_colours(l));
         let paints = Paint::of(colours.as_ref());
         if paints.iter().any(|&paint| report.images.contains_key(&(file.to_string(), paint))) {
             continue;
@@ -1831,12 +1839,61 @@ fn svg_colours(l: Node) -> SvgColours {
     let mut unsaid = Report::default();
     let mut length = |k: &str| size(&p, k, reference, "", &mut unsaid);
     let colour = |k: &str| prop(&p, k).and_then(color).unwrap_or(Rgba::new(0, 0, 0, 0));
-    SvgColours {
-        fill: colour("color"),
-        outline: colour("outline_color"),
-        outline_width: length("outline_width").unwrap_or(0.0),
-        size: length("size").unwrap_or(2.0 * 96.0 / 25.4),
+    let (width, size) = (length("outline_width").unwrap_or(0.0), length("size").unwrap_or(2.0 * 96.0 / 25.4));
+    let mut colours = SvgColours { fill: colour("color"), outline: colour("outline_color"), outline_width: width, size };
+    if l.attribute("class") == Some("SimpleMarker") {
+        if prop(&p, "outline_style") == Some("no") {
+            colours.outline_width = 0.0;
+        }
+        // Room for the outline, which goes half over the shape's edge and farther at its corners.
+        colours.size += 2.0 * colours.outline_width;
     }
+    colours
+}
+
+/// The path of a simple marker RustGIS has no shape of its own for, as QGIS draws it in a box
+/// from -1 to 1, y down, and whether it is filled; `None` for one it has, or one not known.
+fn shape_path(name: &str) -> Option<(&'static str, bool)> {
+    Some(match name {
+        "pentagon" => ("M-.9511-.309-.5878.809 .5878.809 .9511-.309 0-1z", true),
+        "hexagon" => ("M-.866-.5-.866.5 0 1 .866.5 .866-.5 0-1z", true),
+        "octagon" => ("M-.4142 1 .4142 1 1 .4142 1-.4142 .4142-1-.4142-1-1-.4142-1 .4142z", true),
+        "arrow" => ("M0-1 .5-.5 .25-.5 .25 1-.25 1-.25-.5-.5-.5z", true),
+        "filled_arrowhead" => ("M0 0-1 1-1-1z", true),
+        "cross_fill" => ("M-1-.2-1 .2-.2 .2-.2 1 .2 1 .2 .2 1 .2 1-.2 .2-.2 .2-1-.2-1-.2-.2z", true),
+        "cross" => ("M-1 0H1M0-1V1", false),
+        "cross2" => ("M-1-1 1 1M1-1-1 1", false),
+        "arrowhead" => ("M-1-1 0 0-1 1", false),
+        _ => return None,
+    })
+}
+
+/// The SVG standing in for simple marker layer `l`'s shape ([`shape_path`]), as an SVG marker's
+/// `base64:` file, its colours left to [`svg_colours`]; `None` for a layer that needs none.
+fn shape_image(l: Node) -> Option<String> {
+    if l.attribute("class") != Some("SimpleMarker") {
+        return None;
+    }
+    let p = props(l);
+    let (path, filled) = shape_path(prop(&p, "name")?)?;
+    let c = svg_colours(l);
+    let size = c.size - 2.0 * c.outline_width;
+    if !(size > 0.0 && c.size.is_finite()) {
+        return None;
+    }
+    let half = c.size / size;
+    let fill = if filled { r#"fill="param(fill)" fill-opacity="param(fill-opacity)""# } else { r#"fill="none""# };
+    let join = match prop(&p, "joinstyle") {
+        Some("round") => "round",
+        Some("miter") => "miter",
+        _ => "bevel",
+    };
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{0} {0} {1} {1}"><path d="{path}" {fill} stroke="param(outline)" stroke-opacity="param(outline-opacity)" stroke-width="param(outline-width)" stroke-linejoin="{join}"/></svg>"#,
+        -half,
+        2.0 * half
+    );
+    Some(format!("base64:{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, svg)))
 }
 
 /// The setting naming a marker layer `class`'s image file; none for one that shows no file.
@@ -1854,11 +1911,16 @@ fn image_file_key(class: &str) -> Option<&'static str> {
 /// read).
 fn marker_image(l: Node, p: &[(String, String)], layer: &str, report: &mut Report) -> Option<MarkerImage> {
     let class = l.attribute("class").unwrap_or_default();
-    let file = image_file_key(class).and_then(|key| prop(p, key)).map(str::trim).unwrap_or_default();
-    let svg = class == "SvgMarker";
+    let shape = shape_image(l);
+    let file = shape.as_deref().or(image_file_key(class).and_then(|key| prop(p, key))).map(str::trim).unwrap_or_default();
+    let svg = class != "RasterMarker";
     let kind = if svg { "SVG markers" } else { "raster image markers" };
     let colours = svg.then(|| svg_colours(l));
     let read = Paint::of(colours.as_ref()).iter().find_map(|&paint| report.images.get(&(file.to_string(), paint)));
+    if shape.is_some() && !matches!(read, Some(Ok(_))) {
+        report.approximated(layer, format!("{} markers, drawn as circles", prop(p, "name").unwrap_or_default()));
+        return None;
+    }
     let (why, loss) = match read {
         // QGIS's image path as a field or an expression (`name`) has nothing in its setting to read.
         _ if file.is_empty() && name_from_expression(l) => {

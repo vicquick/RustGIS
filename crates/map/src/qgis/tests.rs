@@ -2626,6 +2626,44 @@ fn svg_markers_rustgis_cant_draw_are_circles_in_their_colour_and_say_why() {
     );
 }
 
+/// Simple markers of shapes RustGIS has none for come in as an SVG of the shape, as large as it and
+/// its outline: the marker's own size is the shape's.
+#[test]
+fn simple_markers_of_other_shapes_are_drawn_as_their_shape() {
+    use base64::Engine as _;
+    let mm = 96.0 / 25.4;
+    let hexagon = |more: &str| {
+        format!(
+            r#"<layer class="SimpleMarker" enabled="1"><Option type="Map"><Option name="name" value="hexagon"/>
+            <Option name="color" value="30,150,60,255"/><Option name="outline_color" value="200,30,30,255"/><Option name="size" value="4"/>
+            <Option name="size_unit" value="MM"/><Option name="outline_width" value="0.5"/><Option name="outline_width_unit" value="MM"/>{more}</Option></layer>"#
+        )
+    };
+    for (more, outline) in [("", 0.5), (r#"<Option name="outline_style" value="no"/>"#, 0.0)] {
+        let mut svgs = Vec::new();
+        let mut reader = svg_reader(r#"<path fill="param(fill)"/>"#);
+        let mut read = |source: &str, colours: Option<&SvgColours>| {
+            let svg = base64::engine::general_purpose::STANDARD.decode(source.strip_prefix("base64:").unwrap()).unwrap();
+            svgs.push((String::from_utf8(svg).unwrap(), *colours.unwrap()));
+            reader("a.svg", colours)
+        };
+        let mut report = Report::default();
+        let s = super::read_style(&marker_qml("1", &hexagon(more)), "Pins", "/styles", &mut read, &mut report).unwrap();
+        assert!(report.notes.is_empty(), "{:?}", report.notes);
+        let [(svg, colours)] = &svgs[..] else { panic!("{svgs:?}") };
+        let across = 4.0 + 2.0 * outline;
+        assert!(svg.contains(&format!("viewBox=\"{0} {0} {1} {1}\"", -across / 4.0, across / 2.0)), "{svg}");
+        assert!((colours.size - across * mm).abs() < 1e-3 && (colours.outline_width - outline * mm).abs() < 1e-3, "{colours:?}");
+        let Some(Renderer::Single(symbol)) = &s.renderer else { panic!("{:?}", s.renderer) };
+        assert!(matches!(symbol.marker, Marker::Picture(_)) && (symbol.size - across * mm).abs() < 1e-3, "{symbol:?}");
+    }
+    // An image that can't be read leaves the circle, as said.
+    let mut report = Report::default();
+    let s = read_style(&marker_qml("1", &hexagon("")), "Pins", &mut report).unwrap();
+    assert!(matches!(s.renderer, Some(Renderer::Single(crate::Symbol { marker: Marker::Circle, .. }))), "{:?}", s.renderer);
+    assert_eq!(report.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["hexagon markers, drawn as circles"]);
+}
+
 /// An SVG with `param(…)` values is read once for each set of colours its layers give it (as the
 /// file of a raster image marker's too, which takes none), one without them once whatever they are.
 #[test]
