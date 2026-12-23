@@ -50,6 +50,96 @@ pub(super) fn rustgis_scales(expr: &str) -> String {
     })
 }
 
+/// `expr` with each colour QGIS takes from a ramp written out in it,
+/// `ramp_color(create_ramp(map('0', '#ff0000', …, '1', '#0000ff')), value)`, as the colours
+/// between its stops: one `color_rgb` per pair of stops, its channels by `scale_linear`. A ramp
+/// by name or worked out from the feature is kept as it is (and noted, being no function here).
+pub(super) fn ramps(expr: &str) -> String {
+    let mut out = String::with_capacity(expr.len());
+    let (mut rest, mut quote) = (expr, None);
+    while let Some(c) = rest.chars().next() {
+        let word = quote.is_none() && !out.ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        if let Some((with, after)) = word.then(|| ramp_colour(rest)).flatten() {
+            out.push_str(&with);
+            rest = after;
+            continue;
+        }
+        match quote {
+            Some(q) if q == c => quote = None,
+            None if c == '\'' || c == '"' => quote = Some(c),
+            _ => {}
+        }
+        out.push(c);
+        rest = rest.get(c.len_utf8()..).unwrap_or_default();
+    }
+    out
+}
+
+/// The call of `ramp_color` that `text` starts with, written out, and what follows it.
+fn ramp_colour(text: &str) -> Option<(String, &str)> {
+    let (args, after) = call(text, "ramp_color")?;
+    let [ramp, value] = args[..] else { return None };
+    let (ramp, "") = call(ramp, "create_ramp")? else { return None };
+    let (stops, "") = call(ramp.first().filter(|_| ramp.len() == 1)?, "map")? else { return None };
+    let stops: Vec<(f64, [u8; 4])> = stops
+        .chunks(2)
+        .map(|pair| {
+            let [at, colour] = pair else { return None };
+            Some((at.trim_matches('\'').parse().ok()?, hex_colour(colour.strip_prefix('\'')?.strip_suffix('\'')?)?))
+        })
+        .collect::<Option<_>>()?;
+    // (QGIS reads the stops in the order of their keys' text; only a ramp from 0 to 1 in order is
+    // the same read either way.)
+    if stops.len() < 2 || stops.first()?.0 != 0.0 || stops.last()?.0 != 1.0 || !stops.is_sorted_by(|a, b| a.0 < b.0) {
+        return None;
+    }
+    let clear = stops.iter().any(|(_, c)| c[3] < 255);
+    let mut out = String::from("(CASE");
+    for pair in stops.windows(2) {
+        let [(from, a), (to, b)] = pair else { return None };
+        let channel = |(a, b): (&u8, &u8)| if a == b { a.to_string() } else { format!("scale_linear({value}, {from}, {to}, {a}, {b})") };
+        let channels: Vec<String> = a.iter().zip(b).take(if clear { 4 } else { 3 }).map(channel).collect();
+        let name = if clear { "color_rgba" } else { "color_rgb" };
+        // (No value has no colour.)
+        let when = if *to < 1.0 { format!("WHEN {value} <= {to} THEN") } else { format!("WHEN {value} IS NOT NULL THEN") };
+        out.push_str(&format!(" {when} {name}({})", channels.join(", ")));
+    }
+    out.push_str(" END)");
+    Some((out, after))
+}
+
+/// The arguments of the call of `name` that `text` starts with, and what follows its bracket.
+fn call<'a>(text: &'a str, name: &str) -> Option<(Vec<&'a str>, &'a str)> {
+    let head = text.get(..name.len()).filter(|h| h.eq_ignore_ascii_case(name))?;
+    let inner = text.get(head.len()..)?.trim_start().strip_prefix('(')?;
+    let (mut args, mut start, mut depth, mut quote) = (vec![], 0, 0u32, None);
+    for (i, c) in inner.char_indices() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') => depth += 1,
+            (None, ')') if depth > 0 => depth -= 1,
+            (None, ')' | ',') if depth == 0 => {
+                args.push(inner.get(start..i)?.trim());
+                start = i + 1;
+                if c == ')' {
+                    return Some((args, inner.get(start..)?));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A colour written `#rrggbb` or `#rrggbbaa`.
+fn hex_colour(text: &str) -> Option<[u8; 4]> {
+    let hex = text.strip_prefix('#').filter(|h| matches!(h.len(), 6 | 8) && h.chars().all(|c| c.is_ascii_hexdigit()))?;
+    let channel = |i: usize| hex.get(i..i + 2).map_or(Some(255), |h| u8::from_str_radix(h, 16).ok());
+    Some([channel(0)?, channel(2)?, channel(4)?, channel(6)?])
+}
+
 /// `expr` with each variable outside quotes (`@name` or `$name`, its sigil and name passed to
 /// `f`) replaced by what `f` gives, or kept when it gives `None`.
 fn map_vars(expr: &str, f: impl Fn(char, &str) -> Option<String>) -> String {
@@ -469,7 +559,39 @@ fn quoted(chars: &[char], start: usize, q: char) -> Option<(String, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialect, MAX_LEN, case_differs, null_in_not_in, to_sql};
+    use super::{Dialect, MAX_LEN, case_differs, null_in_not_in, ramps, to_sql};
+
+    #[test]
+    fn a_ramp_written_out_reads_as_the_colours_between_its_stops() {
+        use rustgis_data::query::{Env, parse_fields, value};
+        use rustgis_data::{Dataset, Field, FieldType, Value};
+        let e = "ramp_color(create_ramp(map('0','#000000','0.5','#ff0000','1','#ffff00')), scale_linear(\"n\", 0, 10, 0, 1))";
+        let mut d = Dataset::new("d", rustgis_data::GeometryType::Point, vec![Field::new("n", FieldType::Double)]);
+        for n in [Value::Float(-5.0), Value::Float(2.5), Value::Float(5.0), Value::Float(7.5), Value::Float(99.0), Value::Null] {
+            d.push(None, vec![n]);
+        }
+        let read = ramps(e);
+        let read = parse_fields(&read, &d).unwrap_or_else(|e| panic!("{read}: {e}"));
+        let got: Vec<Value> = (0..6).map(|i| value(&read, &d, i, &Env::default())).collect();
+        let text = |t: &str| Value::Text(t.into());
+        assert_eq!(got, [text("0,0,0"), text("128,0,0"), text("255,0,0"), text("255,128,0"), text("255,255,0"), Value::Null]);
+        // Clear colours keep their opacity; the rest of the expression stays.
+        assert_eq!(
+            ramps("if(a, Ramp_Color( create_ramp(map('0','#00000000','1','#000000ff')), b), 'ramp_color(x)')"),
+            "if(a, (CASE WHEN b IS NOT NULL THEN color_rgba(0, 0, 0, scale_linear(b, 0, 1, 0, 255)) END), 'ramp_color(x)')"
+        );
+        // A ramp by name, of a field's colours, out of order or cut short stays as it is.
+        for e in [
+            "ramp_color('Spectral', n)",
+            "ramp_color(create_ramp(map('0', a, '1', '#ffffff')), n)",
+            "ramp_color(create_ramp(map('0','#000000','0.7','#111111','0.3','#222222','1','#ffffff')), n)",
+            "ramp_color(create_ramp(map('0','#000000','1')), n)",
+            "ramp_color(create_ramp(map('0','#000000','1','#ffffff')), n",
+            "my_ramp_color(create_ramp(map('0','#000000','1','#ffffff')), n)",
+        ] {
+            assert_eq!(ramps(e), e);
+        }
+    }
 
     #[test]
     fn case_differs_by_dialect() {
