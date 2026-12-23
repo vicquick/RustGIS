@@ -95,21 +95,14 @@ impl Ctx<'_> {
                         crate::gradient_fill::draw(pm, &part, exterior, &f.pattern, color, self.ppp);
                     }
                 }
-                pattern => {
-                    if pm.is_recording() && record_hatch(pm, &path, pattern, color, self.ppp, origin) {
-                        continue;
+                FillPattern::Hatch { angle, width, by_feature: true, .. } if self.globe.is_none() => {
+                    for part in polys {
+                        let Some(path) = self.polygon_path(std::slice::from_ref(part)) else { continue };
+                        let start = part.first().and_then(|r| self.device_ring(r)).and_then(|r| self.hatch_start(&r, angle, width));
+                        self.patterned(pm, &path, f.pattern, color, start.unwrap_or(origin));
                     }
-                    let Some((tile, t)) = pattern_tile(pattern, color, self.ppp, origin) else { continue };
-                    let shader = tiny_skia::Pattern::new(
-                        tile.as_ref().as_ref(),
-                        tiny_skia::SpreadMode::Repeat,
-                        tiny_skia::FilterQuality::Bilinear,
-                        1.0,
-                        t,
-                    );
-                    let fill = Paint { shader, anti_alias: crate::antialiased(), ..Paint::default() };
-                    pm.fill_path(&path, &fill, FillRule::EvenOdd, Transform::identity(), None);
                 }
+                pattern => self.patterned(pm, &path, pattern, color, origin),
             }
         }
         if s.stroke.a() > 0 {
@@ -119,6 +112,30 @@ impl Ctx<'_> {
 }
 
 impl Ctx<'_> {
+    /// Fills `path` with a hatch or dots whose lattice runs through `origin` (device pixels).
+    fn patterned(&self, pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, color: Rgba, origin: (f64, f64)) {
+        if pm.is_recording() && record_hatch(pm, path, pattern, color, self.ppp, origin) {
+            return;
+        }
+        let Some((tile, t)) = pattern_tile(pattern, color, self.ppp, origin) else { return };
+        let shader =
+            tiny_skia::Pattern::new(tile.as_ref().as_ref(), tiny_skia::SpreadMode::Repeat, tiny_skia::FilterQuality::Bilinear, 1.0, t);
+        let fill = Paint { shader, anti_alias: crate::antialiased(), ..Paint::default() };
+        pm.fill_path(path, &fill, FillRule::EvenOdd, Transform::identity(), None);
+    }
+
+    /// A point on the first line of a hatch aligned to the feature, as QGIS lays it: a line's
+    /// width before the topmost point (across the lines) of `ring`, its part in the view with a
+    /// tenth of the view's size round it. `None` where none of it is there.
+    fn hatch_start(&self, ring: &[(f64, f64)], angle: f32, width: f32) -> Option<(f64, f64)> {
+        let (w, h) = self.view.pixel_size();
+        let (w, h) = (f64::from(w), f64::from(h));
+        let ring = crate::clip_ring(ring, &rustgis_geom::Extent { min_x: -w / 10.0, min_y: -h / 10.0, max_x: w * 1.1, max_y: h * 1.1 });
+        let (nx, ny) = f64::from(angle).to_radians().sin_cos();
+        let top = ring.iter().map(|p| p.0 * nx + p.1 * ny).min_by(f64::total_cmp)? - f64::from(width * self.ppp);
+        Some((top * nx, top * ny))
+    }
+
     /// `ring`'s box in device pixels before any clipping, held within ±10⁷ (a gradient's box when
     /// zoomed far into its polygon); `None` on the globe (its rings are drawn as seen) or for a
     /// ring of no finite point.
@@ -189,7 +206,7 @@ fn reduce(v: f64, m: f64) -> f32 {
 /// tangent so even a long, narrow polygon needs only the lines that cross its box.
 /// Beyond 50 000 lines use the bounded tile, as for other patterns.
 fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> bool {
-    let FillPattern::Hatch { angle, spacing, width, offset } = pattern else { return false };
+    let FillPattern::Hatch { angle, spacing, width, offset, .. } = pattern else { return false };
     let period = f64::from(spacing * ppp);
     let width = width * ppp;
     if !(period.is_finite() && period > 0.0 && width.is_finite() && width > 0.0) {
@@ -231,7 +248,7 @@ fn record_hatch(pm: &mut Canvas, path: &tiny_skia::Path, pattern: FillPattern, c
 fn pattern_tile(pattern: FillPattern, color: Rgba, ppp: f32, origin: (f64, f64)) -> Option<(Arc<Pixmap>, Transform)> {
     match pattern {
         FillPattern::Solid | FillPattern::Gradient { .. } | FillPattern::Shapeburst { .. } => None,
-        FillPattern::Hatch { angle, spacing, width, offset } => {
+        FillPattern::Hatch { angle, spacing, width, offset, .. } => {
             // A tile a few pixels across and a period high, its line along the middle, turned to
             // the angle (anticlockwise from east; the screen's y runs down).
             let period = spacing * ppp;
@@ -442,7 +459,7 @@ mod tests {
 
     #[test]
     fn a_full_tile_cache_lets_its_oldest_go_and_keeps_the_rest() {
-        let hatch = |i: u32| key(&FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0 }, Rgba(i.to_le_bytes()), 1.0);
+        let hatch = |i: u32| key(&FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false }, Rgba(i.to_le_bytes()), 1.0);
         let kept = |i: u32| TILES.with(|t| t.borrow().by_key.contains_key(&hatch(i)));
         for i in 0..=MAX_TILES as u32 {
             assert!(tile(&hatch(i), || true, 4.0, 4.0, |_| {}).is_some());
@@ -504,7 +521,7 @@ mod tests {
         assert_eq!(tint(&[solid(white), solid(red)], white), red);
         // Hatch lines 1.5 wide every 6 cover a quarter: a quarter of red over white.
         let hatch =
-            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0 } };
+            FillLayer { level: None, color: Some(red), pattern: FillPattern::Hatch { angle: 0.0, spacing: 6.0, width: 1.5, offset: 0.0, by_feature: false } };
         let t = tint(&[solid(white), hatch], white);
         assert_eq!((t.r(), t.a()), (255, 255));
         assert!((i32::from(t.g()) - 191).abs() <= 1, "{t:?}");
@@ -565,7 +582,7 @@ mod tests {
 fn recorded_hatch_is_a_clipped_stroke_in_pdf() {
     let mut canvas = Canvas::recording(100, 100).unwrap();
     let path = tiny_skia::PathBuilder::from_rect(tiny_skia::Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
-    let hatch = FillPattern::Hatch { angle: 35.0, spacing: 6.0, width: 1.0, offset: 2.0 };
+    let hatch = FillPattern::Hatch { angle: 35.0, spacing: 6.0, width: 1.0, offset: 2.0, by_feature: false };
     assert!(record_hatch(&mut canvas, &path, hatch, Rgba::rgb(20, 40, 60), 1.0, (123.0, -456.0)));
     let drawing = canvas.into_drawing().unwrap();
     assert!(drawing.cost() > 0);

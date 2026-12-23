@@ -31,8 +31,9 @@ fn pattern_json(f: &FillLayer) -> Value {
     let color = f.color.map(|c| c.hex());
     match f.pattern {
         FillPattern::Solid => json!({"color": color, "pattern": "solid"}),
-        FillPattern::Hatch { angle, spacing, width, offset } => {
-            json!({"color": color, "pattern": "hatch", "angle": angle, "spacing": spacing, "width": width, "offset": offset})
+        FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
+            let anchor = if by_feature { "feature" } else { "map" };
+            json!({"color": color, "pattern": "hatch", "angle": angle, "spacing": spacing, "width": width, "offset": offset, "anchor": anchor})
         }
         FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
             let mut o = json!({
@@ -464,9 +465,9 @@ pub(crate) fn fills_editor(app: &mut RustGisApp, ui: &mut Ui, l: &Layer, t: &Tok
                         }
                         ui.end_row();
                     }
-                    FillPattern::Hatch { angle, spacing, width, offset } => {
+                    FillPattern::Hatch { angle, spacing, width, offset, by_feature } => {
                         let hatch = |angle, spacing, width, offset| FillLayer {
-                            pattern: FillPattern::Hatch { angle, spacing, width, offset },
+                            pattern: FillPattern::Hatch { angle, spacing, width, offset, by_feature },
                             ..f
                         };
                         if let Some(a) = number(app, ui, "Angle", angle, 0.0..=360.0, Unit::Other("°")) {
