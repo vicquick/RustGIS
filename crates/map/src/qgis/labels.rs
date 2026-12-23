@@ -264,7 +264,8 @@ fn class(
     });
     let halo_width = buffer.map(|b| {
         let w = points(num(b, "bufferSize").unwrap_or(1.0), b.attribute("bufferSizeUnits").unwrap_or("MM"), "label halos", layer, report);
-        w.clamp(*HALO_WIDTH.start(), *HALO_WIDTH.end()) as f32
+        // QGIS strokes the letters' outlines with a pen this wide, so half of it shows beyond them.
+        (w / 2.0).clamp(*HALO_WIDTH.start(), *HALO_WIDTH.end()) as f32
     });
     if let Some(b) = buffer {
         if b.attribute("bufferJoinStyle").is_some_and(|j| j != "128") {
