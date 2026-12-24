@@ -12,6 +12,7 @@ use std::sync::Arc;
 use crate::Canvas;
 use rustgis_geom::Coord;
 use rustgis_map::fills::{FillLayer, FillPattern};
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{Marker, Rgba, Symbol};
 use tiny_skia::{FillRule, Paint, Pixmap, Transform};
 
@@ -276,7 +277,7 @@ pub(crate) fn tint(fills: &[FillLayer], feature: Rgba) -> Rgba {
             FillPattern::Dots { marker, size, outline, outline_width, spacing, .. } => {
                 // As drawn: at least a point across; a square covers its whole box, the other
                 // shapes about a circle's share of it.
-                let d = size.max(1.0);
+                let d = drawn_marker_size(size);
                 let cell = spacing[0] * spacing[1];
                 // An image shows neither the fill's colour nor its outline.
                 if let Marker::Picture(p) = marker

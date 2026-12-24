@@ -4,6 +4,7 @@
 //! shows; only the marks near the image are drawn.
 
 use crate::Canvas;
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{LineMark, LineMarkers, LineStroke, Marker, Picture, Placements, Rgba};
 use tiny_skia::{FillRule, LineCap, Path, PathBuilder, Stroke, Transform};
 
@@ -397,7 +398,7 @@ pub(crate) fn reach(strokes: &[LineStroke], width: f32) -> f32 {
             let own = match s.markers {
                 Some(m) => match m.mark {
                     LineMark::Marker(shape) => {
-                        off + m.size.max(1.0) * marker_reach(shape).max(crate::point_marks::turned_reach(shape)) + 2.0 * w
+                        off + drawn_marker_size(m.size) * marker_reach(shape).max(crate::point_marks::turned_reach(shape)) + 2.0 * w
                     }
                     LineMark::Hash => off + m.size.max(0.0) / 2.0 + w,
                 },
@@ -445,13 +446,13 @@ mod tests {
     }
 
     /// A shifted stroke reaches as far as its mitred corners (four times its offset) and twice its
-    /// width; a marker at least as far as a point-wide one, the smallest drawn, and its outline's
+    /// width; a marker of no size as far as the point-wide one it is drawn as, and its outline's
     /// mitred points.
     #[test]
     fn a_lines_reach_covers_mitred_offsets_and_tiny_markers() {
         let shifted = LineStroke { offset: -8.0, width: Some(0.1), ..LineStroke::default() };
         assert!((reach(&[shifted], 1.0) - (32.0 + 0.2)).abs() < 1e-4);
-        let tiny = LineMarkers { mark: LineMark::Marker(Marker::Circle), size: 0.2, ..LineMarkers::default() };
+        let tiny = LineMarkers { mark: LineMark::Marker(Marker::Circle), size: 0.0, ..LineMarkers::default() };
         let marked = LineStroke { width: Some(0.0), markers: Some(tiny), ..LineStroke::default() };
         assert!((reach(&[marked], 1.0) - 0.6).abs() < 1e-4, "a point across, to its 0.6");
         // A thick outline's mitred points reach twice its width past the shape.

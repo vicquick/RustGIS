@@ -340,7 +340,7 @@ fn points_far_off_the_view_are_not_gathered() {
     assert_eq!(held(&gathered(&mut m, &view(), shown)).len(), 1);
 }
 
-/// A marker sized under a point is drawn at one point, and takes that room.
+/// A marker of no size is drawn at one point, and takes that room.
 #[test]
 fn a_marker_of_no_size_reaches_as_far_as_it_is_drawn() {
     let mut m = Map::new("Map");

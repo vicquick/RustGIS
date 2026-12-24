@@ -200,7 +200,7 @@ fn a_shadow_past_its_row_is_said() {
     let mut stacked = stroked(Rgba::rgb(255, 0, 0).with_alpha(0));
     stacked.layers[0].fill_layers = vec![rustgis_map::fills::FillLayer::default()];
     assert!(said(&stacked).is_empty());
-    // A point sized 0 is still drawn a point wide, and its shadow past its row is said.
+    // A point sized 0 is still drawn, and its shadow past its row is said.
     let dot = point_legend_map(|l| {
         let s = rustgis_map::Symbol { size: 0.0, fill: Rgba::rgb(255, 0, 0), stroke: Rgba::rgb(0, 0, 0).with_alpha(0), ..l.symbol(0) };
         (l.name, l.renderer, l.shadow) = ("Dots".into(), rustgis_map::Renderer::Single(s), Some(black_shadow(9.0)));

@@ -7,6 +7,7 @@
 use crate::Canvas;
 #[cfg(doc)]
 use rustgis_map::LineMarkers;
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{LineMark, LineStroke, Rgba, Symbol};
 use tiny_skia::{FillRule, LineCap, LineJoin, PathBuilder, Stroke, Transform};
 
@@ -33,7 +34,7 @@ fn marks(sym: &Symbol, strokes: &[LineStroke]) -> Vec<Mark> {
         let outline = (sym.stroke_width > 0.0 && sym.stroke.a() > 0).then_some((sym.stroke, sym.stroke_width));
         return vec![Mark {
             shape: LineMark::Marker(sym.marker),
-            size: sym.size.max(1.0),
+            size: drawn_marker_size(sym.size),
             fill: sym.fill,
             outline,
             offset: (0.0, 0.0),
@@ -87,10 +88,10 @@ pub(crate) fn ink_reach(sym: &Symbol, strokes: &[LineStroke]) -> Option<(f32, f3
             let path = match (m.shape, picture) {
                 // An image as tall as its width makes it, whatever its fill.
                 (_, Some(aspect)) => {
-                    let w = m.size.max(1.0);
+                    let w = drawn_marker_size(m.size);
                     tiny_skia::Rect::from_xywh(-w / 2.0, -w * aspect / 2.0, w, w * aspect).map(PathBuilder::from_rect)
                 }
-                (LineMark::Marker(shape), None) => marker_path(0.0, 0.0, m.size.max(1.0) / 2.0, shape),
+                (LineMark::Marker(shape), None) => marker_path(0.0, 0.0, drawn_marker_size(m.size) / 2.0, shape),
                 (LineMark::Hash, None) => {
                     let mut pb = PathBuilder::new();
                     pb.move_to(0.0, -m.size / 2.0);
