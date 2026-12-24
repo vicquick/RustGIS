@@ -230,7 +230,8 @@ fn convert(sym: Node, reference: Option<f64>, turned: bool, levels: bool, drawn:
     let mut taken: Option<Sizing> = None;
     // How many of its layers are sized by expression the same way as the one taken is.
     let mut sized_layers = 0;
-    // A marker of several layers draws as marks scaled with its size: the top layer's is read first.
+    // A marker of several layers draws as marks scaled with its size: the largest layer's is read
+    // first (of equals the top one), the one that shows most of it.
     let marks = is_marker && layers.len() > 1;
     // Its largest layer's size (points), which the marks scale by; and whether the size taken is that
     // one's (QGIS writes the other layers' as their share of it).
@@ -238,7 +239,11 @@ fn convert(sym: Node, reference: Option<f64>, turned: bool, levels: bool, drawn:
     let largest = if is_marker { layers.iter().map(|(_, p)| own_size(p)).fold(0.0, f32::max) } else { 0.0 };
     // A layer shifted but not by its size, though it is sized by expression.
     let mut shifted_apart = false;
-    let order: Vec<&(Node, Props)> = if marks { layers.iter().rev().collect() } else { layers.iter().collect() };
+    let mut order: Vec<&(Node, Props)> = layers.iter().collect();
+    if marks {
+        order.reverse();
+        order.sort_by(|(_, a), (_, b)| own_size(b).total_cmp(&own_size(a)));
+    }
     for (node, p) in std::iter::once((sym, None)).chain(order.into_iter().map(|(l, p)| (*l, Some(p.as_slice())))) {
         let active = active_properties(node);
         // A layout `active_properties` doesn't read (QGIS 2's `dd_properties`) is still noted.
@@ -267,7 +272,7 @@ fn convert(sym: Node, reference: Option<f64>, turned: bool, levels: bool, drawn:
             match field_angle(property).filter(|_| is_marker && name == "angle") {
                 Some(r) if rotation.as_ref().is_none_or(|had| *had == r) => rotation = Some(r),
                 Some(_) => report.approximated(layer, "marker layers turned by different fields, all turned by the first"),
-                // A lower layer's size: the marks scale with the top one's. One that QGIS sizes
+                // A smaller layer's size: the marks scale with the largest one's. One that QGIS sizes
                 // otherwise (or when a symbol-level size took `by.size`, leaving `taken` empty)
                 // isn't counted, which is said below.
                 None if marks && name == "size" && by.size.is_some() => {

@@ -3516,7 +3516,7 @@ fn data_defined_symbol_settings_carry_over_as_expressions() {
     assert!(s.symbol_by.is_none_or(|b| b.is_empty()));
     assert!(report.notes.iter().any(|n| n.text.contains("a class switched off")), "{:?}", report.notes);
     // A marker of two layers (the Training Manual's world places): a white disc sized by
-    // expression, a black dot sized in proportion on top. The marks scale with the top layer's
+    // expression, a black dot sized in proportion on top. The marks scale with the largest layer's
     // size; their colours stay their own, the outline colour by expression is left out.
     let layer_of = |color: &str, size: &str, props: &[(&str, &str)]| {
         format!(
@@ -3539,16 +3539,28 @@ fn data_defined_symbol_settings_carry_over_as_expressions() {
     let mut report = Report::default();
     let s = read_style(&places, "places", &mut report).unwrap();
     let by = s.symbol_by.unwrap();
-    // The dot's is the share of the largest layer's (the symbol's) size it is: that one's.
     assert_eq!(by.size.as_deref(), Some("(scale_linear(pop_max, 7026, 35676000, 8, 18)) * 3.779528"));
     assert!(by.stroke.is_none(), "{by:?}");
     assert_eq!(s.line_strokes.map(|m| m.len()), Some(2));
     let said = |t: &str| report.notes.iter().any(|n| n.text.contains(t));
     // Both layers sized by expression scale together as QGIS scales them: nothing to say of that.
     assert!(!said("scaled with its size") && said("colours and outline widths of a marker drawn as marks"), "{:?}", report.notes);
-    // Any other factor is the dot's own: turned into the largest layer's size, 2.4 / 0.5 times it.
-    let s = read_style(&places.replace("0.208333*", "0.5*"), "places", &mut Report::default()).unwrap();
+    // A dot sized by another rule (a tree's trunk on its crown) leaves the disc its own size.
+    let s = read_style(
+        &places.replace("0.208333*(scale_linear(pop_max, 7026, 35676000, 8, 18))", "trunk / 100"),
+        "places",
+        &mut Report::default(),
+    )
+    .unwrap();
+    assert_eq!(s.symbol_by.unwrap().size.as_deref(), Some("(scale_linear(pop_max, 7026, 35676000, 8, 18)) * 3.779528"));
+    // The dot alone sized: turned into the largest layer's size, 2.4 / 0.5 times it, or, as its
+    // share of that, the size itself.
+    let disc = r#"<Option type="Map" name="size"><Option value="true""#;
+    let alone = places.replacen(disc, &disc.replace("true", "false"), 1);
+    let s = read_style(&alone.replace("0.208333*", "0.5*"), "places", &mut Report::default()).unwrap();
     assert_eq!(s.symbol_by.unwrap().size.as_deref(), Some("((0.5*(scale_linear(pop_max, 7026, 35676000, 8, 18))) * 3.779528) * 4.8"));
+    let s = read_style(&alone, "places", &mut Report::default()).unwrap();
+    assert_eq!(s.symbol_by.unwrap().size.as_deref(), Some("(scale_linear(pop_max, 7026, 35676000, 8, 18)) * 3.779528"));
     // A layer of a fixed size scales with the rest: said.
     let fixed = places.replace(&dd(&[("size", "0.208333*(scale_linear(pop_max, 7026, 35676000, 8, 18))")]), "");
     let mut report = Report::default();
@@ -3697,10 +3709,10 @@ fn a_marker_layer_sized_on_its_own_is_said() {
             assert_eq!(read(layers.clone()), (0, 0, proportional), "{layers:?}");
         }
     }
-    // Each by an assistant of its own: the top one's sizes, Proportional Symbols where it is the largest.
+    // Each by an assistant of its own: the largest one's sizes, Proportional Symbols in either order.
     let own = assistant("2", "MM", (0.5, 4.5), field);
     assert_eq!(read([own.clone(), ranged.clone()]), (0, 0, true));
-    assert_eq!(read([ranged.clone(), own]), (0, 0, false));
+    assert_eq!(read([ranged.clone(), own]), (0, 0, true));
     // A bare field reference in an expression assistant matches a field assistant over the same field.
     let bare_expr = r#"<Option name="expression" value="v"/><Option name="type" value="3"/>"#;
     assert_eq!(read([assistant("2", "MM", (0.5, 4.5), bare_expr), ranged.clone()]), (0, 0, true));
