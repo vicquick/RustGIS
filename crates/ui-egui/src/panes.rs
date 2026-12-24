@@ -11690,7 +11690,7 @@ pub(crate) mod tests {
         assert!(painted(&app, "dem", None).is_empty());
     }
 
-    /// The marker Size box steps within the 1 to 80 points `layer.marker` takes: egui adds an arrow
+    /// The marker Size box steps within the 0.1 to 80 points `layer.marker` takes: egui adds an arrow
     /// key's step after it clamps to the range, so a step up from 80 would ask for 80.1, which the
     /// command sets to 80 with a notice (#4207).
     #[test]

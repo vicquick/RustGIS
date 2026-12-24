@@ -877,7 +877,7 @@ impl TiltDrape {
             let Some((x, y, k, t)) = m.place(cam, w, h) else { continue };
             let s = m.look(k, fog, t);
             let (x, y) = (rect.min.x + x as f32, rect.min.y + y as f32);
-            let r = s.size.max(1.0) / 2.0;
+            let r = rustgis_engine::map::symbology::drawn_marker_size(s.size) / 2.0;
             let reach = r * 1.2 + s.stroke_width.max(0.0) + 4.0;
             if x < rect.min.x - reach || y < rect.min.y - reach || x > rect.max.x + reach || y > rect.max.y + reach {
                 continue;

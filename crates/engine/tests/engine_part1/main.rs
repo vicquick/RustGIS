@@ -2488,12 +2488,12 @@ fn layer_marker_says_when_a_size_is_set_to_its_limit() {
         s.notices_since(mark).iter().filter(|n| n.text.contains("Marker size")).map(|n| n.text.clone()).collect::<Vec<_>>()
     };
     for (asked, drawn, says) in [
-        (120.0, 80.0, Some("Marker size 120 is outside 1 to 80 points: the symbol's size is set to 80")),
-        (0.25, 1.0, Some("Marker size 0.25 is outside 1 to 80 points: the symbol's size is set to 1")),
-        (-4.0, 1.0, Some("the symbol's size is set to 1")),
+        (120.0, 80.0, Some("Marker size 120 is outside 0.1 to 80 points: the symbol's size is set to 80")),
+        (0.05, 0.1, Some("Marker size 0.05 is outside 0.1 to 80 points: the symbol's size is set to 0.1")),
+        (-4.0, 0.1, Some("the symbol's size is set to 0.1")),
         (12.3, 12.3, None),
         (80.0, 80.0, None),
-        (1.0, 1.0, None),
+        (0.25, 0.25, None),
     ] {
         let mark = s.notice_mark();
         s.run("layer.marker", &json!({"layer": "Cities", "size": asked})).unwrap();

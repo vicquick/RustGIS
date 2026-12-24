@@ -513,7 +513,7 @@ fn the_class_order_reads_back_as_written() {
 }
 
 /// Marks of no ink draw nothing, so a class switched off of such marks is written switched off;
-/// a marker smaller than a point is written at a point, as RustGIS draws it; a mark far along
+/// a marker smaller than a tenth of a point is written at that, as RustGIS draws it; a mark far along
 /// reads back where it was.
 #[test]
 fn marks_are_written_as_drawn() {
@@ -560,9 +560,9 @@ fn marks_are_written_as_drawn() {
     assert!(write_style(&l).unwrap().text.contains("render=\"true\""));
 
     let mut p = layer(GeometryType::Point);
-    p.renderer = Renderer::Single(Symbol { size: 0.25, ..Symbol::default_for(GeometryType::Point, 0) });
+    p.renderer = Renderer::Single(Symbol { size: 0.05, ..Symbol::default_for(GeometryType::Point, 0) });
     let written = write_style(&p).unwrap();
-    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a point")), "{:?}", codes(&written));
+    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a tenth of a point")), "{:?}", codes(&written));
     let (back, _) = round_trip(&p);
     let Renderer::Single(s) = &back.renderer else { panic!("{:?}", back.renderer) };
     assert!(close(s.size, MIN_MARKER_SIZE), "{s:?}");
@@ -571,7 +571,7 @@ fn marks_are_written_as_drawn() {
     let (back, _) = round_trip(&p);
     let along: Vec<f32> = back.line_strokes.iter().filter_map(|st| st.markers.map(|m| m.offset_along)).collect();
     let sizes: Vec<f32> = back.line_strokes.iter().filter_map(|st| st.markers.map(|m| m.size)).collect();
-    assert!(close(along[0], 2000.0) && close(sizes[1], MIN_MARKER_SIZE), "{along:?} {sizes:?}");
+    assert!(close(along[0], 2000.0) && close(sizes[1], 1.0), "{along:?} {sizes:?}");
 }
 
 /// A size expression scales stacked marks but does not give invisible ones ink: a class switched
@@ -679,10 +679,10 @@ fn a_point_of_no_size_is_written_as_drawn() {
     let mut p = layer(GeometryType::Point);
     p.renderer = Renderer::Single(Symbol { size: 0.0, ..Symbol::default_for(GeometryType::Point, 0) });
     let written = write_style(&p).unwrap();
-    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a point")), "{:?}", codes(&written));
+    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a tenth of a point")), "{:?}", codes(&written));
     let (back, _) = round_trip(&p);
     let Renderer::Single(s) = &back.renderer else { panic!("{:?}", back.renderer) };
-    assert!(close(s.size, MIN_MARKER_SIZE) && s.draws(GeometryType::Point), "{s:?}");
+    assert!(close(s.size, 1.0) && s.draws(GeometryType::Point), "{s:?}");
 }
 
 /// A mark's offset is anchored before it is held to the farthest a mark goes: 110 px down, of a
@@ -711,8 +711,8 @@ fn a_marks_offset_is_anchored_before_it_is_held() {
 }
 
 /// Under No Fill (one transparent fill over every symbol), a class given its own fills since
-/// draws them: written so; a class without draws no fill. A dot smaller than a point is written
-/// at a point, as RustGIS draws it, and said.
+/// draws them: written so; a class without draws no fill. A dot smaller than a tenth of a point is
+/// written at that, as RustGIS draws it, and said.
 #[test]
 fn fills_under_no_fill_and_small_dots_are_written_as_drawn() {
     let dots = |size: f32| FillLayer {
@@ -763,9 +763,9 @@ fn fills_under_no_fill_and_small_dots_are_written_as_drawn() {
     assert!(written.notes.is_empty(), "{:?}", codes(&written));
 
     let mut d = layer(GeometryType::Polygon);
-    d.fill_layers = vec![dots(0.5)];
+    d.fill_layers = vec![dots(0.05)];
     let written = write_style(&d).unwrap();
-    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a point")), "{:?}", codes(&written));
+    assert!(codes(&written).iter().any(|(_, t)| t.starts_with("markers smaller than a tenth of a point")), "{:?}", codes(&written));
     let (back, _) = round_trip(&d);
     let got: Vec<f32> =
         back.fill_layers.iter().filter_map(|f| if let FillPattern::Dots { size, .. } = f.pattern { Some(size) } else { None }).collect();
@@ -1873,11 +1873,13 @@ fn marker_hash_and_arrow_lines_read_back_as_written() {
     assert!(close(m.offset, 2.0) && close(m.width.unwrap(), 0.5) && m.level == Some(2), "{m:?}");
     // Written again, the same.
     assert_eq!(write_style(&back).unwrap().text, written.text);
-    // A marker smaller than a point is written at a point, as RustGIS draws it, and said.
-    l.line_strokes = vec![LineStroke { markers: Some(LineMarkers { size: 0.25, ..markers }), ..LineStroke::default() }];
+    // A marker smaller than a tenth of a point is written at that, as RustGIS draws it, and said.
+    l.line_strokes = vec![LineStroke { markers: Some(LineMarkers { size: 0.05, ..markers }), ..LineStroke::default() }];
     let written = write_style(&l).unwrap();
     assert!(
-        codes(&written).iter().any(|(c, t)| *c == Some(LossCode::ApproximatedQgisExport) && t.starts_with("markers smaller than a point"))
+        codes(&written)
+            .iter()
+            .any(|(c, t)| *c == Some(LossCode::ApproximatedQgisExport) && t.starts_with("markers smaller than a tenth of a point"))
     );
     let (back, _) = round_trip(&l);
     assert!(close(back.line_strokes[0].markers.unwrap().size, MIN_MARKER_SIZE));
@@ -2266,17 +2268,17 @@ fn sizes_by_a_fields_range_say_what_they_lose() {
     said(&narrow(1e-16), LossCode::ApproximatedQgisExport, "too narrow for QGIS");
     let wider = write_style(&narrow(1e-15)).unwrap();
     assert!(wider.notes.is_empty(), "{:?}", codes(&wider));
-    // Markers under a point.
+    // Markers under a tenth of a point.
     let mut p = layer(GeometryType::Point);
     p.renderer = Renderer::Proportional {
         field: "v".into(),
         base: Symbol::default_for(GeometryType::Point, 0),
-        min_size: 0.5,
+        min_size: 0.05,
         max_size: 9.0,
         min: 0.0,
         max: 1.0,
     };
-    said(&p, LossCode::ApproximatedQgisExport, "markers smaller than a point by a field's range");
+    said(&p, LossCode::ApproximatedQgisExport, "markers smaller than a tenth of a point by a field's range");
 }
 
 /// Points' hash marks are written as QGIS's line markers, cut square at their length, and read back.

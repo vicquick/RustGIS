@@ -7525,7 +7525,7 @@ mod tests {
         );
     }
 
-    /// The Style tab's marker Size box takes the 1 to 80 points `layer.marker` takes. Stopping at
+    /// The Style tab's marker Size box takes the 0.1 to 80 points `layer.marker` takes. Stopping at
     /// 60, it pulled a size of 80 back to 60 as soon as the tab was shown, without a word (#4207).
     #[test]
     fn the_style_tab_keeps_a_marker_size_up_to_80() {

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use rustgis_data::Geometry;
 use rustgis_geom::{Coord, Extent, lonlat_to_merc, merc_to_lonlat};
 use rustgis_map::fills::{FillLayer, FillPattern};
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{Map, Rgba};
 use tiny_skia::{FillRule, GradientStop, LineCap, LineJoin, Mask, Paint, PathBuilder, Pixmap, Point, SpreadMode, Stroke, Transform};
 
@@ -1569,7 +1570,7 @@ fn draw_patterns(
                 }
                 // The grid as the map lays it (rows down, odd rows shifted across, odd columns
                 // down), down being down the wall; markers reaching in from just outside too.
-                let reach = f64::from(size.max(1.0)) + sx.abs().max(sy.abs());
+                let reach = f64::from(drawn_marker_size(size)) + sx.abs().max(sy.abs());
                 let (down0, down1) = (-up.1 - reach, -up.0 + reach);
                 let (i0, i1) =
                     (((across.0 - reach - f64::from(offset[0])) / dx).floor(), ((across.1 + reach - f64::from(offset[0])) / dx).ceil());
@@ -1579,7 +1580,7 @@ fn draw_patterns(
                     tint(pm);
                     continue;
                 }
-                let r = (f64::from(size.max(1.0)) * scale / 2.0) as f32;
+                let r = (f64::from(drawn_marker_size(size)) * scale / 2.0) as f32;
                 let ink = outline.filter(|o| o.a() > 0 && outline_width > 0.0).map(&tone);
                 let (mut i, mut fill, mut edge) = (i0, PathBuilder::new(), PathBuilder::new());
                 while i <= i1 {

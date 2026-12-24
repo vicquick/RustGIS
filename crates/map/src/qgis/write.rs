@@ -21,7 +21,7 @@ use crate::fills::{FillLayer, FillPattern, GradientPoint, GradientShape, Spread,
 use crate::symbol_by::{SizeBy, SizeScaling};
 use crate::symbology::{
     ArrowHalf, ArrowHeads, LineArrow, LineCap, LineJoin, LineMark, LineMarkers, LineStroke, MAX_LINE_MARKER_SIZE, MAX_MARKER_INTERVAL,
-    MAX_STROKE_OFFSET, MIN_MARKER_SIZE, Marker, OTHER_VALUES, Placements, range_label,
+    MAX_STROKE_OFFSET, MIN_MARKER_SIZE, Marker, OTHER_VALUES, Placements, drawn_marker_size, range_label,
 };
 use crate::{Layer, Renderer, Rgba, Symbol};
 
@@ -392,7 +392,7 @@ fn draws(g: GeometryType, s: &Symbol, strokes: &[LineStroke], fills: &[FillLayer
 /// Whether a point's own marker puts ink down: as [`Symbol::draws`], at the point RustGIS draws a
 /// marker of no size at.
 fn point_draws(s: &Symbol) -> bool {
-    Symbol { size: s.size.max(MIN_MARKER_SIZE), ..*s }.draws(GeometryType::Point)
+    Symbol { size: drawn_marker_size(s.size), ..*s }.draws(GeometryType::Point)
 }
 
 /// Whether a line's stroke `st` (of symbol `s`) puts ink down, as RustGIS draws it: an arrow (a
@@ -592,7 +592,7 @@ fn data_defined(
             } else if s.size == 0.0 {
                 0.0
             } else {
-                s.size.max(MIN_MARKER_SIZE)
+                drawn_marker_size(s.size)
             };
             say_field(&by.field, said);
             say_range(&by, points, points.then_some(1.0), said);
@@ -646,7 +646,7 @@ fn data_defined(
 
 /// The size a point's mark is written at (points): a marker no smaller than RustGIS draws one.
 fn mark_size(m: &LineMarkers) -> f32 {
-    if matches!(m.mark, LineMark::Hash) { m.size.max(0.0) } else { m.size.max(MIN_MARKER_SIZE) }
+    if matches!(m.mark, LineMark::Hash) { m.size.max(0.0) } else { drawn_marker_size(m.size) }
 }
 
 /// Sets the `layers` written for a point's stacked `marks` to scale with `size` (in points, of
@@ -738,7 +738,7 @@ fn ranged(layer: &Layer, g: GeometryType) -> Option<SizeBy> {
 fn say_range(by: &SizeBy, points: bool, marker: Option<f32>, said: &mut Said) {
     let least = by.min_size.min(by.max_size);
     if marker.is_some_and(|k| least * k < MIN_MARKER_SIZE) && by.min_size.max(by.max_size) > 0.0 {
-        said.approximated("markers smaller than a point by a field's range of values, which RustGIS draws at a point and QGIS smaller");
+        said.approximated("markers smaller than a tenth of a point by a field's range of values, which RustGIS draws larger than QGIS");
     }
     if !points && least <= 0.0 {
         said.approximated("lines of no width by a field's range of values, which RustGIS doesn't draw and QGIS draws as hairlines");
@@ -824,19 +824,19 @@ fn sorted_differently(r: &Renderer) -> bool {
 }
 
 /// Said of a marker smaller than RustGIS draws one.
-const SMALLEST: &str = "markers smaller than a point, written at a point, as RustGIS draws them";
+const SMALLEST: &str = "markers smaller than a tenth of a point, written as large as RustGIS draws them";
 
 /// A point's marker, or its stacked marks (`marks`, a point layer's strokes of markers), bottom
 /// first, each a marker layer of its own as Import QGIS Style reads them back: drawn in place of
 /// the marker, as RustGIS draws them, a hash mark as QGIS's line marker. Strokes with no marker draw
 /// nothing and are left out (when none is written, a marker of no ink stands for them).
 fn marker_layers(levels: bool, s: &Symbol, marks: &[LineStroke], said: &mut Said) -> Vec<SymbolLayer> {
-    // RustGIS draws a marker no smaller than a point (one of no size too).
+    // RustGIS draws a marker no smaller than a tenth of a point (one of no size a point across).
     if marks.is_empty() {
         if s.size < MIN_MARKER_SIZE && point_draws(s) {
             said.approximated(SMALLEST);
         }
-        return vec![marker_layer(&Symbol { size: s.size.max(MIN_MARKER_SIZE), ..*s }, said)];
+        return vec![marker_layer(&Symbol { size: drawn_marker_size(s.size), ..*s }, said)];
     }
     let mut out = Vec::new();
     for (i, st) in marks.iter().enumerate() {
@@ -1015,7 +1015,7 @@ fn marks_along(st: &LineStroke, m: LineMarkers, s: &Symbol, pass: u8, said: &mut
         }
         LineMark::Marker(shape) => {
             let outline = m.outline.filter(|o| o.a() > 0 && w > 0.0);
-            // RustGIS draws a marker along a line no smaller than a point (one of no size too).
+            // RustGIS draws a marker along a line no smaller than a tenth of a point (one of no size a point across).
             let size = if m.size.is_finite() { m.size.max(0.0) } else { 0.0 };
             if size < MIN_MARKER_SIZE && (c.a() > 0 || outline.is_some()) {
                 said.approximated(SMALLEST);
@@ -1024,7 +1024,7 @@ fn marks_along(st: &LineStroke, m: LineMarkers, s: &Symbol, pass: u8, said: &mut
                 fill: c,
                 stroke: outline.unwrap_or(Rgba::TRANSPARENT),
                 stroke_width: if outline.is_some() { w } else { 0.0 },
-                size: size.max(MIN_MARKER_SIZE),
+                size: drawn_marker_size(size),
                 marker: shape,
             };
             let mut inner = marker_layer(&mark, said);
@@ -1180,11 +1180,11 @@ fn fill_layers(layer: &Layer, s: &Symbol, fills: &[FillLayer], said: &mut Said) 
                 ("LinePatternFill", props, Some(symbol_xml("line", &[line], 8)))
             }
             FillPattern::Dots { marker, size, outline, outline_width, spacing, displacement, offset } => {
-                // RustGIS draws a dot no smaller than a point (one of no size not at all).
+                // RustGIS draws a dot no smaller than a tenth of a point (one of no size not at all).
                 if size > 0.0 && size < MIN_MARKER_SIZE && (c.a() > 0 || outline.is_some_and(|o| o.a() > 0 && outline_width > 0.0)) {
                     said.approximated(SMALLEST);
                 }
-                let size = if size > 0.0 { size.max(MIN_MARKER_SIZE) } else { size };
+                let size = if size > 0.0 { drawn_marker_size(size) } else { size };
                 let dot = Symbol { fill: c, stroke: outline.unwrap_or(Rgba::TRANSPARENT), stroke_width: outline_width, size, marker };
                 let props = vec![
                     ("distance_x", mm(spacing[0])),

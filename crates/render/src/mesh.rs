@@ -14,6 +14,7 @@ use lyon::tessellation::{
 };
 use rustgis_data::Geometry;
 use rustgis_geom::{Coord, Extent};
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{Layer, Marker, Rgba, Symbol};
 
 use crate::gpu_scene::{DrawCmd, MeshVertex, PointInstance, f32_holds};
@@ -305,7 +306,7 @@ pub(crate) fn stroke_lines(
 /// width — the CPU strokes the outline centered on the shape's edge (half over the fill), so
 /// stroke at r + w/2 under fill at r − w/2 reproduces the exact band (`Ctx::marker`).
 pub(crate) fn marker_instances(c: Coord, origin: [f64; 2], s: &Symbol, ppp: f32, halo: Option<Rgba>) -> Vec<PointInstance> {
-    let r = (s.size.max(1.0) * ppp) / 2.0;
+    let r = (drawn_marker_size(s.size) * ppp) / 2.0;
     let shape = match s.marker {
         Marker::Circle | Marker::Char(_) | Marker::Picture(_) => 0,
         Marker::Square => 1,

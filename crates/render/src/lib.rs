@@ -434,6 +434,7 @@ use rustgis_map::globe::{V3, densify};
 use rustgis_map::label_by::{LabelRank, Rank};
 use rustgis_map::layout::TextAlign;
 use rustgis_map::source::f32_box;
+use rustgis_map::symbology::drawn_marker_size;
 use rustgis_map::{Camera, Globe, LabelPlacement, LineMark, LineStroke, Map, Marker, Rgba, Symbol};
 pub use text::{covers_quietly, halo_reach};
 /// The image type pages and maps are drawn into.
@@ -1601,7 +1602,7 @@ impl Ctx<'_> {
             return; // behind the globe
         }
         // Off the image by more than any marker's reach: nothing to draw.
-        let reach = (s.size.max(1.0) * marker_reach(s.marker).max(0.6) + s.stroke_width.max(0.0) + 4.0) * self.ppp;
+        let reach = (drawn_marker_size(s.size) * marker_reach(s.marker).max(0.6) + s.stroke_width.max(0.0) + 4.0) * self.ppp;
         if off_the_map(pm, f64::from(x), f64::from(y), f64::from(reach)) {
             return;
         }
@@ -1624,7 +1625,7 @@ impl Ctx<'_> {
         let (qx, qy) = (((x - fx) * 4.0).round(), ((y - fy) * 4.0).round());
         let (ix, iy) = (fx as i64 + (qx >= 4.0) as i64, fy as i64 + (qy >= 4.0) as i64);
         let (qx, qy) = ((qx as u8) % 4, (qy as u8) % 4);
-        let reach = ((s.size.max(1.0) * marker_reach(s.marker) + s.stroke_width.max(0.0)) * self.ppp).ceil() as i64 + 3;
+        let reach = ((drawn_marker_size(s.size) * marker_reach(s.marker) + s.stroke_width.max(0.0)) * self.ppp).ceil() as i64 + 3;
         if off_the_map(pm, ix as f64, iy as f64, reach as f64) {
             return;
         }
@@ -2379,7 +2380,7 @@ pub(crate) fn marker_reach(marker: Marker) -> f32 {
 
 /// A marker centred at (`x`, `y`) device pixels; returns the character replaced by a circle.
 fn draw_marker(pm: &mut Canvas, x: f32, y: f32, s: &Symbol, opacity: f32, halo: Option<Rgba>, ppp: f32) -> Option<char> {
-    let r = (s.size.max(1.0) * ppp) / 2.0;
+    let r = (drawn_marker_size(s.size) * ppp) / 2.0;
     if let Marker::Picture(p) = s.marker
         && picture_marker(pm, p, 2.0 * r, Transform::from_translate(x, y), opacity, halo, true, ppp)
     {
@@ -5183,7 +5184,7 @@ fn upright_markers_with(map: &mut Map, view: &View, margin: f64, env: &Env) -> V
             (symbol.fill, symbol.stroke) = (see(symbol.fill), see(symbol.stroke));
             let selected = selected_rows.get(row) == Some(&true);
             // How far the marker reaches on the screen at its own size, in logical px.
-            let reach = f64::from(symbol.size.max(1.0) * marker_reach(symbol.marker).max(0.6) + symbol.stroke_width.max(0.0));
+            let reach = f64::from(drawn_marker_size(symbol.size) * marker_reach(symbol.marker).max(0.6) + symbol.stroke_width.max(0.0));
             for c in pts.iter().filter(|c| c.is_finite()) {
                 let Some(k) = cam.depth_scale(*c, h) else { continue };
                 // Kept while any of the marker is near the view, not only the point it stands on:
@@ -5280,7 +5281,7 @@ fn markers_tilted(map: &Map, markers: &[UprightMarker], view: &View, pm: &mut Ca
         let Some((x, y, k, t)) = m.place(&view.camera, view.width, view.height) else { continue };
         let s = m.look(k, fog, t);
         let (x, y) = (x as f32 * ppp, y as f32 * ppp);
-        let reach = (s.size.max(1.0) * marker_reach(s.marker).max(0.6) + s.stroke_width.max(0.0) + 4.0) * ppp;
+        let reach = (drawn_marker_size(s.size) * marker_reach(s.marker).max(0.6) + s.stroke_width.max(0.0) + 4.0) * ppp;
         if x < -reach || y < -reach || x > pw + reach || y > ph + reach {
             continue;
         }
@@ -5288,7 +5289,7 @@ fn markers_tilted(map: &Map, markers: &[UprightMarker], view: &View, pm: &mut Ca
         // An image takes the layer's opacity here; a shape has it in its colours. In the fog it
         // fades into it as a shape's colours do.
         if let Marker::Picture(p) = s.marker {
-            let width = s.size.max(1.0) * ppp;
+            let width = drawn_marker_size(s.size) * ppp;
             let drawn = match picture::marker_aspect(p) {
                 // (A recording canvas keeps vectors, which this blend doesn't make: it draws unfaded.)
                 // (A fade of less than half a colour level changes no pixel: not worth the canvas.)
@@ -13930,12 +13931,12 @@ pub(crate) fn marker_obstacle_reach(sym: &Symbol, marks: &[LineStroke], turn: f3
     }
     // An image wider than `picture_marker` draws (100,000 pixels) is the circle, too.
     let image = matches!(sym.marker, Marker::Picture(p) if picture::marker_aspect(p).is_some())
-        && sym.size.max(1.0) * px_per_point < PICTURE_MARKER_MAX_PX;
+        && drawn_marker_size(sym.size) * px_per_point < PICTURE_MARKER_MAX_PX;
     let outline = if !image && sym.stroke.a() > 0 { sym.stroke_width.max(0.0) } else { 0.0 };
     // Turned off the square, a shape reaches its corners.
     let extent =
         if turn % 90.0 != 0.0 { marker_reach(sym.marker).max(point_marks::turned_reach(sym.marker)) } else { marker_reach(sym.marker) };
-    (image || sym.fill.a() > 0 || outline > 0.0).then(|| sym.size.max(1.0) * extent + outline / 2.0)
+    (image || sym.fill.a() > 0 || outline > 0.0).then(|| drawn_marker_size(sym.size) * extent + outline / 2.0)
 }
 
 /// How far each mark of a stroke of markers reaches from where it is drawn, in points, as far as
@@ -13949,7 +13950,7 @@ fn mark_obstacle_reach(sym: &Symbol, stroke: &LineStroke) -> Option<f32> {
     let outline = m.outline.is_some_and(|c| c.a() > 0) && width > 0.0;
     let (shows, past) = match m.mark {
         LineMark::Marker(shape) => {
-            let past = m.size.max(1.0) * marker_reach(shape).max(point_marks::turned_reach(shape));
+            let past = drawn_marker_size(m.size) * marker_reach(shape).max(point_marks::turned_reach(shape));
             ((color || outline) && !blank_marker(shape), past + if outline { width / 2.0 } else { 0.0 })
         }
         LineMark::Hash => (color && width > 0.0, m.size.max(0.0) / 2.0 + width / 2.0),
@@ -19881,6 +19882,23 @@ mod tests {
         let notices = approximations::take();
         assert_eq!(notices.len(), 1, "{notices:?}");
         assert!(notices[0].starts_with("Format markers") && notices[0].contains("U+200B") && notices[0].contains("U+FE0F"), "{notices:?}");
+    }
+
+    /// A marker under a point across is drawn at its own size, so a dense field of tiny ones exported
+    /// at print resolution covers what its sizes say, and not a point each.
+    #[test]
+    fn a_marker_under_a_point_keeps_its_size() {
+        let ink = |size: f32| {
+            let s = Symbol { fill: Rgba::rgb(0, 0, 0), stroke: Rgba::TRANSPARENT, stroke_width: 0.0, size, marker: Marker::Square };
+            let mut pm = Pixmap::new(80, 80).unwrap();
+            crate::canvas::with_canvas(&mut pm, |cv| draw_marker(cv, 40.0, 40.0, &s, 1.0, None, 40.0));
+            pm.data().chunks_exact(4).map(|p| f64::from(p[3]) / 255.0).sum::<f64>()
+        };
+        let whole = ink(1.0);
+        assert!((ink(0.5) / whole - 0.25).abs() < 0.03, "{} of {whole}", ink(0.5));
+        assert!((ink(0.25) / whole - 0.0625).abs() < 0.02, "{} of {whole}", ink(0.25));
+        // One of no size still shows, a point across.
+        assert_eq!(ink(0.0), whole);
     }
 
     #[test]
