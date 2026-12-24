@@ -1676,15 +1676,27 @@ impl Ctx<'_> {
             Geometry::Polygon(polys) if self.wireframe => {
                 self.polygon(pm, polys, None, Some((paint(s.stroke.with_alpha(255), 1.0), s.stroke_width.max(1.0))))
             }
-            // A small filled polygon's outline may be mitred; one without a fill is its outline
-            // alone, which keeps its round joins.
-            Geometry::Polygon(polys) if s.fill.a() > 0 => {
-                let Some(path) = self.polygon_path(polys) else { return };
-                pm.fill_path(&path, &paint(s.fill, 1.0), FillRule::EvenOdd, Transform::identity(), None);
-                self.fill_outline(pm, &path, &paint(s.stroke, 1.0), s.stroke_width);
+            // A see-through outline shows where two parts share an edge: QGIS draws a feature part by
+            // part, so the edge is there twice.
+            Geometry::Polygon(polys) if polys.len() > 1 && s.stroke_width > 0.0 && (1..255).contains(&s.stroke.a()) => {
+                for part in polys.chunks(1) {
+                    self.plain_polygon(pm, part, s);
+                }
             }
-            Geometry::Polygon(polys) => self.polygon(pm, polys, None, Some((paint(s.stroke, 1.0), s.stroke_width))),
+            Geometry::Polygon(polys) => self.plain_polygon(pm, polys, s),
         }
+    }
+
+    /// A polygon with a plain symbol, filled and then outlined.
+    fn plain_polygon(&self, pm: &mut Canvas, polys: &[Vec<Vec<Coord>>], s: &Symbol) {
+        // A small filled polygon's outline may be mitred; one without a fill is its outline
+        // alone, which keeps its round joins.
+        if s.fill.a() == 0 {
+            return self.polygon(pm, polys, None, Some((paint(s.stroke, 1.0), s.stroke_width)));
+        }
+        let Some(path) = self.polygon_path(polys) else { return };
+        pm.fill_path(&path, &paint(s.fill, 1.0), FillRule::EvenOdd, Transform::identity(), None);
+        self.fill_outline(pm, &path, &paint(s.stroke, 1.0), s.stroke_width);
     }
 
     /// Draws a line or polygon smaller than a device pixel across as the coverage its fill and
@@ -19881,6 +19893,46 @@ mod tests {
         let notices = approximations::take();
         assert_eq!(notices.len(), 1, "{notices:?}");
         assert!(notices[0].starts_with("Format markers") && notices[0].contains("U+200B") && notices[0].contains("U+FE0F"), "{notices:?}");
+    }
+
+    /// Two parts of one feature share an edge: a see-through outline is there twice, as QGIS, which
+    /// draws a feature part by part, has it. An opaque one looks the same either way.
+    #[test]
+    fn parts_that_share_an_edge_outline_it_twice() {
+        let view = View {
+            width: 60.0,
+            height: 40.0,
+            pixels_per_point: 1.0,
+            camera: Camera { center: Coord::new(0.0, 0.0), res: 1.0, bearing: 0.0, pitch: 0.0 },
+            sky: false,
+        };
+        let ctx = Ctx {
+            view: &view,
+            ppp: 1.0,
+            wireframe: false,
+            cull: Extent::EMPTY,
+            past: 0.0,
+            globe: None,
+            sprites: Default::default(),
+            bursts: Default::default(),
+        };
+        let square = |x: f64| {
+            vec![vec![
+                Coord::new(x, -10.0),
+                Coord::new(x + 20.0, -10.0),
+                Coord::new(x + 20.0, 10.0),
+                Coord::new(x, 10.0),
+                Coord::new(x, -10.0),
+            ]]
+        };
+        for fill in [Rgba::TRANSPARENT, Rgba::new(200, 60, 30, 40)] {
+            let s = Symbol { fill, stroke: Rgba::new(0, 0, 0, 128), stroke_width: 4.0, size: 0.0, marker: Marker::Circle };
+            let mut pm = Pixmap::new(60, 40).unwrap();
+            crate::canvas::with_canvas(&mut pm, |cv| ctx.feature(cv, &Geometry::Polygon(vec![square(-20.0), square(0.0)]), &s));
+            let alpha = |x: u32| pm.pixel(x, 20).unwrap().alpha();
+            // The outer edge once, the shared one twice.
+            assert!(alpha(30) > alpha(10) + 40, "{} {}", alpha(30), alpha(10));
+        }
     }
 
     #[test]
