@@ -257,10 +257,11 @@ fn class(
     // Its buffer as the halo, in the buffer's colour (and opacity) and size.
     let buffer = child(text, "text-buffer").filter(|b| b.attribute("bufferDraw") == Some("1"));
     let halo = buffer.is_some();
-    // (QGIS's buffer is white unless it says otherwise.)
+    // (QGIS's buffer is white unless it says otherwise. Its opacity replaces the colour's own, which
+    // QGIS doesn't draw.)
     let halo_color = buffer.map(|b| b.attribute("bufferColor").and_then(color).unwrap_or(Rgba::rgb(255, 255, 255))).map(|c| {
         let opacity = buffer.and_then(|b| num(b, "bufferOpacity")).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
-        c.with_alpha((f32::from(c.a()) * opacity).round() as u8)
+        c.with_alpha((255.0 * opacity).round() as u8)
     });
     let halo_width = buffer.map(|b| {
         let w = points(num(b, "bufferSize").unwrap_or(1.0), b.attribute("bufferSizeUnits").unwrap_or("MM"), "label halos", layer, report);

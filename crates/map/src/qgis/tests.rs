@@ -581,6 +581,13 @@ fn a_labels_buffer_and_letter_spacing_carry_over_in_their_units() {
     assert!((c.spacing - 72.0 / 25.4).abs() < 1e-4, "{}", c.spacing);
     assert!(report.notes.iter().any(|n| n.text.contains("drawn round")), "{:?}", report.notes);
     assert!(report.notes.iter().any(|n| n.text.contains("blended")), "{:?}", report.notes);
+    // QGIS draws a buffer by its opacity alone, whatever its colour says of its own.
+    for (opacity, alpha) in [("1", 255), ("0.5", 128)] {
+        let (c, _) = read(&format!(
+            r#"<text-style fieldName="name"><text-buffer bufferDraw="1" bufferColor="255,255,255,220" bufferOpacity="{opacity}"/></text-style>"#
+        ));
+        assert_eq!(c.halo_color, Some(Rgba::new(255, 255, 255, alpha)), "{opacity}");
+    }
     // A buffer that says nothing: QGIS's own, 1 mm of white; one switched off: no halo at all.
     let (c, _) = read(r#"<text-style fieldName="name"><text-buffer bufferDraw="1"/></text-style>"#);
     assert_eq!(c.halo_color, Some(Rgba::rgb(255, 255, 255)));
