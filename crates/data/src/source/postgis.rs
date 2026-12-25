@@ -2914,6 +2914,13 @@ impl PostgisSource {
     }
 }
 
+/// Puts the rows of a view in the order of their ids. The server gives them in whatever order its
+/// plan finds them, which varies between runs, and features that overlap would be drawn over each
+/// other now one way, now the other.
+fn in_row_order(features: &mut [Feature]) {
+    features.sort_by_key(|f| f.id);
+}
+
 /// The server's bytea storage is already owned by the row.
 fn row_wkb(row: &postgres::Row) -> Option<&[u8]> {
     row.try_get::<_, Option<&[u8]>>(1).ok().flatten()
@@ -3017,6 +3024,7 @@ impl FeatureSource for PostgisSource {
                 out.features.push(feature);
             }
         }
+        in_row_order(&mut out.features);
         out.complete = step <= 1 && (rows.len() as u64) >= out.matched;
         out.notes.extend(super::part_kept_note(part_kept));
         Ok(out)
@@ -3286,6 +3294,14 @@ mod tests {
     /// Whether `t` is one of the tables these tests create ([`SCRATCH`]).
     fn scratch(t: &Table) -> bool {
         t.schema == "public" && t.name.starts_with(SCRATCH)
+    }
+
+    #[test]
+    fn a_views_rows_are_put_in_the_order_of_their_ids() {
+        let row = |id| Feature { id, geometry: None, attrs: Vec::new(), zm: None };
+        let mut rows = vec![row(9), row(3), row(7)];
+        in_row_order(&mut rows);
+        assert_eq!(rows.iter().map(|f| f.id).collect::<Vec<_>>(), [3, 7, 9]);
     }
 
     /// A read given its box in the table's own system narrows the query by it, not by its
