@@ -539,7 +539,13 @@ fn project_output_refuses_to_manufacture_source_edits() -> Result<(), String> {
         let id = s.map_mut().add_dataset(ds);
         let layer = s.map_mut().layer_mut(id).ok_or("no layer")?;
         layer.postgis = Some(PostgisEdit {
-            origin: PostgisOrigin { database: "postgres:dbname=example".into(), table: "numbers".into(), family: None, crs: None },
+            origin: PostgisOrigin {
+                database: "postgres:dbname=example".into(),
+                table: "numbers".into(),
+                family: None,
+                crs: None,
+                condition: None,
+            },
             key: "id".into(),
             srid: 4326,
             writable: true,

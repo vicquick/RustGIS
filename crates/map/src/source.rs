@@ -486,6 +486,11 @@ pub struct PostgisOrigin {
     /// The coordinate system given for a geometry that doesn't say.
     #[serde(default)]
     pub crs: Option<String>,
+    /// The SQL condition on the table's columns the server reads the rows with (QGIS's
+    /// provider filter, `sql=`), if any: what a definition query can't say, such as a subquery
+    /// on another table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
 }
 
 /// A PostGIS table a layer was loaded from whole to be edited: what saving its edits writes to
@@ -906,7 +911,7 @@ fn open_postgis(pg: &PostgisOrigin) -> rustgis_data::Result<Box<dyn FeatureSourc
         // A source let go while it connected stops here, before reading its table.
         rustgis_data::progress::check()?;
         let table = postgis::find_table(&conn, &pg.table)?;
-        Ok(Box::new(postgis::PostgisSource::open(conn, table, pg.family, pg.crs.as_deref())?))
+        Ok(Box::new(postgis::PostgisSource::open_where(conn, table, pg.family, pg.crs.as_deref(), pg.condition.as_deref())?))
     }
 }
 
@@ -6206,7 +6211,13 @@ mod tests {
     #[test]
     fn postgis_edits_keep_their_row_versions() {
         let edit = super::PostgisEdit {
-            origin: super::PostgisOrigin { database: "postgres:host=h dbname=g".into(), table: "roads".into(), family: None, crs: None },
+            origin: super::PostgisOrigin {
+                database: "postgres:host=h dbname=g".into(),
+                table: "roads".into(),
+                family: None,
+                crs: None,
+                condition: None,
+            },
             key: "gid".into(),
             srid: 3857,
             writable: true,
@@ -6293,7 +6304,13 @@ mod tests {
             |id: u64, name: &str| Feature::new(id, Some(Geometry::Point(Coord { x: id as f64, y: 1.0 })), vec![Value::Text(name.into())]);
         let loaded = [row(1, "a"), row(2, "b"), row(3, "c")];
         let edit = super::PostgisEdit {
-            origin: super::PostgisOrigin { database: "postgres:dbname=g".into(), table: "t".into(), family: None, crs: None },
+            origin: super::PostgisOrigin {
+                database: "postgres:dbname=g".into(),
+                table: "t".into(),
+                family: None,
+                crs: None,
+                condition: None,
+            },
             key: "id".into(),
             srid: 4326,
             writable: true,
