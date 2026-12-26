@@ -9330,6 +9330,10 @@ fn land_live(
     let crs = ps(p, "crs").map(str::trim).filter(|c| !c.is_empty());
     let Listed { said, total, skipped, .. } = listed;
     let single = probed.len() == 1;
+    // A table asked for by name is added even with no rows yet, as QGIS adds it: its declared
+    // geometry type says what it holds, and a live layer shows the rows once they are written.
+    // Tables found by listing a whole database are still left out when empty.
+    let named = single && ps(p, "layer").is_some_and(|l| !l.trim().is_empty());
     let empty_before = super::map_is_empty(s);
     let (mut ids, mut features, mut streamed, mut empty) = (Vec::new(), 0u64, false, 0usize);
     let (mut empty_losses, mut past) = (Vec::new(), Vec::new());
@@ -9379,7 +9383,7 @@ fn land_live(
                 None if mixed => format!("{} ({})", t.display(), family.label()),
                 None => t.display(),
             };
-            if src.info().count == Some(0) {
+            if src.info().count == Some(0) && (mixed || !named) {
                 empty_losses.extend(retained_empty_losses(&src.info().notes, &name));
                 continue;
             }
