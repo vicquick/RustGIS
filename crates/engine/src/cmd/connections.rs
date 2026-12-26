@@ -712,7 +712,31 @@ fn reopen(s: &mut Session, c: &Connection, saved: bool, session: bool, mode: Reo
             }
         }
     }
+    if !result.refused {
+        reread_rasters(s, &key, &mut result);
+    }
     reopened(s, c, saved, session, &key, result, matches!(mode, ReopenMode::Automatic))
+}
+
+/// Reads again the rasters of a PostGIS table (`layer.addDatabaseRaster`) on this connection's
+/// database that hold no pixels: a project opened before the login gave their password couldn't
+/// read them. One that holds its pixels is left as it is.
+#[cfg(not(target_arch = "wasm32"))]
+fn reread_rasters(s: &mut Session, key: &(&'static str, String), result: &mut Reopened) {
+    for layer in s.project.maps.iter_mut().flat_map(|m| m.layers.iter_mut()) {
+        let Some(raster) = layer.raster.as_mut().filter(|r| r.data.is_none()) else { continue };
+        let Some(pg) = raster.postgis.as_ref() else { continue };
+        if crate::connections::database_key(&crate::sources::redact(&pg.database)).as_ref() != Some(key) {
+            continue;
+        }
+        match raster.reload() {
+            Ok(()) => result.opened += 1,
+            Err(e) => {
+                result.failed += 1;
+                result.failures.push(&e, layer.name.clone());
+            }
+        }
+    }
 }
 
 /// Says how a connection's layers reopened and asks again for a password the server refused:

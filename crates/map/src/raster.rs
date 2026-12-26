@@ -104,6 +104,10 @@ pub struct RasterLayer {
     /// For a raster read from a box of an Earth Engine image (#5550): the image, box and cell size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub earth_engine: Option<Arc<crate::tiles::EarthEngineSource>>,
+    /// For a raster read from a PostGIS table of tiles: its connection (never with its password)
+    /// and table, which it is read from again as the project opens; its pixels aren't saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub postgis: Option<crate::source::PostgisRasterOrigin>,
     /// For a GrADS descriptor read from its path: its cells equal to `UNDEF` are kept as values,
     /// with no no-data value (`"undef": false`, #3888), so a read of it again keeps them too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -769,6 +773,7 @@ impl RasterLayer {
             georef: self.georef.clone(),
             rows: None,
             earth_engine: None,
+            postgis: None,
             // Kept for a GrADS descriptor whose read kept its UNDEF cells: another file has no
             // UNDEF, and one with none to keep (a NaN UNDEF, no cell equal to it) has no choice.
             undef_kept: self.undef_kept
@@ -851,6 +856,7 @@ impl RasterLayer {
             georef: None,
             rows: None,
             earth_engine: None,
+            postgis: None,
             undef_kept: false,
             style,
             data: Some(LayerPixels::new(Arc::new(raster))),
@@ -882,6 +888,12 @@ impl RasterLayer {
             written: None,
             anonymous: false,
         }
+    }
+
+    /// A raster read from a PostGIS table of tiles: read again from it as the project opens,
+    /// its pixels not saved.
+    pub fn from_postgis(raster: Raster, origin: crate::source::PostgisRasterOrigin) -> RasterLayer {
+        RasterLayer { path: None, postgis: Some(origin), ..RasterLayer::from_path(raster, String::new()) }
     }
 
     /// A raster from a file's bytes, kept in the project.
@@ -932,6 +944,7 @@ impl RasterLayer {
             georef: None,
             rows: None,
             earth_engine: None,
+            postgis: None,
             undef_kept: false,
             style,
             data: Some(LayerPixels::new(Arc::new(raster))),
@@ -1017,6 +1030,7 @@ impl RasterLayer {
             georef: None,
             rows: None,
             earth_engine: None,
+            postgis: None,
             undef_kept: false,
             style: RasterStyle::placeholder(),
             data: None,
@@ -1520,6 +1534,8 @@ impl RasterLayer {
             )
         } else if let Some(p) = &self.path {
             self.read_placed(p, self.subdataset.as_deref(), true)
+        } else if let Some(pg) = &self.postgis {
+            crate::source::read_postgis_raster(pg)
         } else {
             // Kept like any failed read, so the layer is shown as unread.
             let error = "the raster has no source".to_string();
@@ -1873,6 +1889,7 @@ impl RasterLayer {
             // Where its cells came from, not how they draw.
             rows: _,
             earth_engine: _,
+            postgis: _,
             // How its pixels were read, which `data` holds.
             undef_kept: _,
             style,
@@ -1957,6 +1974,8 @@ impl RasterLayer {
             )
         } else if let Some(p) = &source.path {
             source.read_placed(p, source.subdataset.as_deref(), true)
+        } else if let Some(pg) = &source.postgis {
+            crate::source::read_postgis_raster(pg)
         } else {
             return Err("the raster has no source".to_string());
         };
@@ -5803,6 +5822,7 @@ impl RasterLayer {
             georef: _,
             rows,
             earth_engine: _,
+            postgis: _,
             undef_kept: _,
             style: _,
             data: _,

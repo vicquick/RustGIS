@@ -59,6 +59,10 @@ pub fn commands() -> Vec<C> {
             .params(
             r#"{"database": "postgres:host=… dbname=… user=… (or a postgresql:// address; PostGIS tables are read live), a mysql://user@host:port/database address (MySQL or MariaDB, read live; mariadb:// too), an mssql://user@host:1433/database address (SQL Server or Azure SQL, read live; ?encrypt=strict|false, ?trust-server-certificate=true for a self-signed certificate, ?instance=NAME; on Windows DOMAIN\\user or no user signs in with Windows), or a .duckdb file", "password"?: "kept for this session only, never saved", "layer"?: "a table, as table or schema.table (table:column for one of several geometry columns; default: every table with a geometry column). On a SQL Server enterprise geodatabase, a feature class by name, alias-less short name, schema.table or Pro's db.schema.table, and a registered non-spatial table becomes a standalone table; without layer every class is added and registered tables are not", "crs"?: "EPSG:… of a geometry that doesn't say", "name"?: string, "stream"?: bool}"#,
         ),
+        C::new("layer.addDatabaseRaster", "Add Raster From Database", "Home › Add › Add Data", add_database_raster).roles(&[]).effects(crate::policy::Effects::NONE.with(crate::policy::Effect::Network))
+            .params(
+            r#"{"database": "postgres:host=… dbname=… user=… (or a postgresql:// address)", "password"?: "kept for this session only, never saved", "layer": "a PostGIS raster table (a table of tiles, as raster2pgsql loads one), as table or schema.table (table:column for one of several raster columns)", "name"?: string} → {layer, width, height, overview?: [width, height] of the whole raster when a coarser overview was read}"#,
+        ),
         C::new("info.databaseTables", "List Database Tables", "Home › Add › Add Data › Database", database_tables).roles(&[]).effects(crate::policy::Effects::NONE.with(crate::policy::Effect::Network).with(crate::policy::Effect::Files))
             .view()
             .params(r#"{"database": "as layer.addDatabase", "password"?: string} → {count, layers: [labels of the tables with a geometry column], and for an Esri enterprise geodatabase on SQL Server: tables: [labels of its registered tables without one], items: [{label, item: "featureClass"|"table"|"other", schema, name, column?, kind?, dataset, alias, versioning: "none"|"traditional"|"branch", display, geometry?: "points"|"lines"|"polygons"|null (a featureClass's; other items have none)}], geodatabase: {owner, release, note? (when its catalog or its list of spatial columns was cut short)}}"#),
@@ -7359,6 +7363,41 @@ fn add_database(s: &mut Session, p: &Value) -> CmdResult {
             return land_live(s, p, &db, &live, probed, listed);
         }
         add_tables(s, p, &db)
+    }
+}
+
+/// Adds a PostGIS raster table as a raster layer: its tiles put together at the finest of its
+/// resolutions (its own, or an overview table's) that fits what a raster may hold. The layer keeps
+/// the connection, without its password, and the table, and reads them again as a project opens.
+fn add_database_raster(s: &mut Session, p: &Value) -> CmdResult {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (s, p);
+        Err("PostGIS databases are read in the desktop app".into())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use rustgis_data::source::{duckdb::Database, postgis};
+        let db = database_param(p).ok_or("database is required")?;
+        let label = db.short();
+        let Database::Postgres(dsn) = &db else { return Err(format!("{label}: rasters are read from PostGIS databases")) };
+        let wanted = s_req(p, "layer")?.trim().to_string();
+        let ctx = |e: rustgis_data::DataError| e.with_context(&label);
+        let conn = postgis::connect(dsn, true).map_err(ctx)?;
+        let table = postgis::raster::find_raster_table(&conn, &wanted)
+            .map_err(ctx)?
+            .ok_or_else(|| format!("{label}: {wanted}: no such raster table"))?;
+        let raster = postgis::raster::read(&conn, &table, rustgis_data::raster::max_samples()).map_err(ctx)?;
+        let (width, height, overview) = (raster.width, raster.height, raster.overview);
+        let name = ps(p, "name").map(str::trim).filter(|n| !n.is_empty()).map_or_else(|| table.label(), str::to_string);
+        let origin = rustgis_map::source::PostgisRasterOrigin { database: db.label(), table: table.label_with_column() };
+        let mut out = super::raster::add_raster(s, &name, rustgis_map::RasterLayer::from_postgis(raster, origin))?;
+        out["width"] = json!(width);
+        out["height"] = json!(height);
+        if let Some((w, h)) = overview {
+            out["overview"] = json!([w, h]);
+        }
+        Ok(out)
     }
 }
 

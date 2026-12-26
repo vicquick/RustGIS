@@ -731,3 +731,71 @@ fn postgis_export_layer_filters_and_guards_mid_flight_loads_live() {
     assert!(err.contains("LoadedMidFlight") && err.contains(&table), "{err}");
     assert_eq!(live.count(&table), 2, "concurrently loaded table must remain untouched");
 }
+
+/// A PostGIS raster table (a table of tiles, as `raster2pgsql` loads one) is added as one raster,
+/// its tiles put where their cells fall, a cell no tile covers left as no-data. The project keeps
+/// the connection and table, not the pixels or a password, and reads the tiles again when it
+/// opens. A table that isn't a raster one is said so.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "needs a live PostGIS database with table creation rights in RUSTGIS_TEST_POSTGIS"]
+fn postgis_raster_table_is_read_from_its_tiles_live() {
+    let Some(mut live) = ExportDb::open(&["tiles"]) else { return };
+    let tiles = format!("public.{}", live.tables[0]);
+    live.db
+        .batch_execute(&format!(
+            "CREATE EXTENSION IF NOT EXISTS postgis_raster;
+             CREATE TABLE {tiles} (rid serial PRIMARY KEY, rast raster);
+             INSERT INTO {tiles} (rast) VALUES
+                 (ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(2, 2, 0, 2, 1, -1, 0, 0, 25832), '8BUI'::text, 0, 0), 1, 1, 1, ARRAY[[1, 2], [3, 4]]::double precision[][])),
+                 (ST_SetValues(ST_AddBand(ST_MakeEmptyRaster(2, 1, 2, 2, 1, -1, 0, 0, 25832), '8BUI'::text, 0, 0), 1, 1, 1, ARRAY[[5, 6]]::double precision[][]));"
+        ))
+        .unwrap();
+    let mut s = live.session();
+    let r = s.run("layer.addDatabaseRaster", &json!({"database": live.url, "layer": tiles, "name": "Relief"})).unwrap();
+    assert_eq!((r["width"].clone(), r["height"].clone(), r.get("overview")), (json!(4), json!(2), None), "{r}");
+    let id = r["layer"].as_u64().unwrap() as u32;
+    let cells = |s: &Session| -> Vec<f32> {
+        let l = s.map().layer_by_name("Relief").unwrap().raster.as_ref().unwrap();
+        l.data.as_ref().expect("its pixels").whole().expect("held whole").bands[0].data.clone()
+    };
+    assert_eq!(cells(&s), [1.0, 2.0, 5.0, 6.0, 3.0, 4.0, 0.0, 0.0]);
+    {
+        let l = s.map().layer(id).unwrap().raster.as_ref().unwrap();
+        let px = l.data.as_ref().unwrap().whole().unwrap();
+        assert_eq!((px.nodata, px.crs), (Some(0.0), rustgis_data::raster::Crs::from_epsg(25832).unwrap()));
+        assert_eq!(
+            (px.transform.origin_x, px.transform.origin_y, px.transform.pixel_width, px.transform.pixel_height),
+            (0.0, 2.0, 1.0, -1.0)
+        );
+        assert_eq!(l.postgis.as_ref().unwrap().table, format!("{}:rast", live.tables[0]));
+    }
+
+    let text = serde_json::to_string(&s.project).unwrap();
+    assert!(!text.contains("password") && !text.contains("rustgis_test_password"), "the project keeps no password");
+    let mut t = crate::common::new_session(Project::default());
+    t.run("pg.connect", &json!({"connection": live.url})).unwrap();
+    t.run("project.openText", &json!({"text": text})).unwrap();
+    assert_eq!(cells(&t), [1.0, 2.0, 5.0, 6.0, 3.0, 4.0, 0.0, 0.0]);
+
+    // One that opening couldn't read (the command line opens a project before it logs in) holds
+    // no pixels: a login to its database reads them. (A connection still pooled here would read
+    // it at once, so its pixels are let go as a failed read leaves them.)
+    let mut u = crate::common::new_session(Project::default());
+    u.run("project.openText", &json!({"text": text})).unwrap();
+    u.project.map_mut().layers.iter_mut().find(|l| l.name == "Relief").unwrap().raster.as_mut().unwrap().data = None;
+    let address = u.map().layer_by_name("Relief").unwrap().raster.as_ref().unwrap().postgis.as_ref().unwrap().database.clone();
+    let password =
+        live.url.split_once("://").and_then(|(_, r)| r.split_once('@')).and_then(|(who, _)| who.split_once(':')).unwrap().1.to_string();
+    let c = u.run("connection.new", &json!({"kind": "postgres", "name": "tiles", "address": address})).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    u.run("connection.login", &json!({"id": c, "password": password})).unwrap();
+    assert_eq!(cells(&u), [1.0, 2.0, 5.0, 6.0, 3.0, 4.0, 0.0, 0.0]);
+
+    live.db.batch_execute(&format!("CREATE TABLE {tiles}_plain (id int PRIMARY KEY, geom geometry(Point, 4326))")).unwrap();
+    let e = s.run("layer.addDatabaseRaster", &json!({"database": live.url, "layer": format!("{tiles}_plain")})).unwrap_err();
+    assert!(e.ends_with("no such raster table"), "{e}");
+    live.db.batch_execute(&format!("DROP TABLE {tiles}_plain")).unwrap();
+}

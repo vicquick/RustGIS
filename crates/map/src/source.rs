@@ -483,6 +483,36 @@ pub struct PostgisOrigin {
     pub crs: Option<String>,
 }
 
+/// A PostGIS table of tiles a raster layer reads ([`rustgis_data::source::postgis::raster`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PostgisRasterOrigin {
+    /// The connection (`postgres:host=… dbname=…` or a `postgresql://` address), never with its
+    /// password.
+    pub database: String,
+    /// The table, as `table` or `schema.table`, with `:column` when it has several raster columns.
+    pub table: String,
+}
+
+/// Reads a PostGIS raster layer's tiles again (a project opening), as [`open_postgis`] connects:
+/// only with a password given this session.
+pub(crate) fn read_postgis_raster(pg: &PostgisRasterOrigin) -> rustgis_data::Result<rustgis_data::raster::Raster> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = pg;
+        Err(rustgis_data::DataError::Format("PostGIS databases are read in the desktop app".into()))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use rustgis_data::source::postgis::raster;
+        let origin = PostgisOrigin { database: pg.database.clone(), table: pg.table.clone(), family: None, crs: None };
+        let conn = connect_postgis(&origin)?;
+        rustgis_data::progress::check()?;
+        let table = raster::find_raster_table(&conn, &pg.table)?
+            .ok_or_else(|| rustgis_data::DataError::Format(format!("{}: no such raster table", pg.table)))?;
+        raster::read(&conn, &table, rustgis_data::raster::max_samples())
+    }
+}
+
 /// A PostGIS table a layer was loaded from whole to be edited: what saving its edits writes to
 /// (desktop only). The layer's feature ids are the table's key.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
