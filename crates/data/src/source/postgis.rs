@@ -12,6 +12,7 @@
 //! `LIMIT`, and statements time out.
 
 mod export;
+pub mod raster;
 pub use export::{ExportTarget, Exported, MAX_NAME_BYTES, check_name, export_columns, export_new_table, export_new_table_filtered};
 
 /// Whether two PostgreSQL connections (saved `Database::label()` values or raw DSNs) address the
