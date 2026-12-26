@@ -731,3 +731,45 @@ fn postgis_export_layer_filters_and_guards_mid_flight_loads_live() {
     assert!(err.contains("LoadedMidFlight") && err.contains(&table), "{err}");
     assert_eq!(live.count(&table), 2, "concurrently loaded table must remain untouched");
 }
+
+/// A table asked for by name is added though it has no rows yet, as QGIS adds it: its declared
+/// type says what it holds, so the layer is a live one of points with the table's fields. Saved
+/// and opened again, it shows a row written meanwhile. A table of no declared type and no rows
+/// still can't be added (nothing says what it holds), and listing the whole database still
+/// leaves empty tables out.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "needs a live PostGIS database with table creation rights in RUSTGIS_TEST_POSTGIS"]
+fn postgis_named_empty_table_is_added_live() {
+    let Some(mut live) = ExportDb::open(&["empty_points", "empty_any"]) else { return };
+    let [points, any] = [0, 1].map(|i| format!("public.{}", live.tables[i]));
+    live.db
+        .batch_execute(&format!(
+            "CREATE TABLE {points} (id int PRIMARY KEY, name text, geom geometry(Point, 4326));
+             CREATE TABLE {any} (id int PRIMARY KEY, geom geometry);"
+        ))
+        .unwrap();
+    let mut s = live.session();
+    let r = s.run("layer.addDatabase", &json!({"database": live.url, "layer": points, "stream": true, "name": "Empty"})).unwrap();
+    assert_eq!((r["features"].clone(), r["streamed"].clone()), (json!(0), json!(true)), "{r}");
+    let id = r["layer"].as_u64().unwrap() as u32;
+    {
+        let l = s.map().layer(id).unwrap();
+        assert_eq!(l.dataset.geometry_type, rustgis_data::GeometryType::Point);
+        assert!(l.dataset.fields.iter().any(|f| f.name == "name"), "{:?}", l.dataset.fields);
+        assert!(l.source.as_ref().unwrap().postgis.is_some());
+    }
+    let e = s.run("layer.addDatabase", &json!({"database": live.url, "layer": any})).unwrap_err();
+    assert!(e.ends_with("the table is empty"), "{e}");
+    assert_eq!(s.map().layers.len(), 1);
+
+    live.db.batch_execute(&format!("INSERT INTO {points} VALUES (1, 'a', ST_SetSRID(ST_MakePoint(8, 50), 4326))")).unwrap();
+    let text = serde_json::to_string(&s.project).unwrap();
+    let mut t = crate::common::new_session(Project::default());
+    t.run("pg.connect", &json!({"connection": live.url})).unwrap();
+    t.run("project.openText", &json!({"text": text})).unwrap();
+    let l = t.map().layer_by_name("Empty").unwrap();
+    let source = l.source.as_ref().unwrap();
+    assert!(source.is_open(), "{:?}", source.error);
+    assert_eq!(source.source_handle().unwrap().info().count, Some(1));
+}
