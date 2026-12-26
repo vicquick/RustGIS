@@ -620,6 +620,7 @@ mod tests {
                     table: "polygons".into(),
                     family: None,
                     crs: None,
+                    condition: None,
                 },
                 key: "fid".into(),
                 srid: 4326,

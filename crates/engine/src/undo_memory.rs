@@ -1791,6 +1791,7 @@ mod tests {
                     table: "rows".into(),
                     family: None,
                     crs: None,
+                    condition: None,
                 },
                 key: "fid".into(),
                 srid: 4326,

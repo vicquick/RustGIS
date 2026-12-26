@@ -2393,6 +2393,7 @@ fn pre_origin_field_package_never_saves_to_its_home_tables() {
             table: "roads".into(),
             family: None,
             crs: None,
+            condition: None,
         },
         key: "fid".into(),
         srid: 4326,

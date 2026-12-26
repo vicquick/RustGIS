@@ -38325,6 +38325,7 @@ fn postgis_edits_are_counted_and_checked() {
             table: "roads".into(),
             family: None,
             crs: None,
+            condition: None,
         },
         key: "id".into(),
         srid: 4326,
@@ -40025,6 +40026,7 @@ fn geopackage_new_features_avoid_keys_of_either_bound_baseline() {
             table: "roads".into(),
             family: None,
             crs: None,
+            condition: None,
         },
         key: "fid".into(),
         srid: 4326,
@@ -40756,7 +40758,7 @@ fn hand_edits_and_the_notice_on_a_geoparquet_read_in_place_follow_the_view() {
     let source = s.map().layer(id).unwrap().source.as_ref().unwrap();
     let info = source.info().unwrap().clone();
     let says = |count| Box::new(Says(SourceInfo { count, ..info.clone() }));
-    let origin = PostgisOrigin { database: "postgres:host=h".into(), table: "t".into(), family: None, crs: None };
+    let origin = PostgisOrigin { database: "postgres:host=h".into(), table: "t".into(), family: None, crs: None, condition: None };
     for (source, said) in [
         (SourceLayer::from_path("b.parquet", None, says(None)), 1),
         (SourceLayer::from_path("b.parquet", None, says(Some(41))), 1),
@@ -53324,7 +53326,7 @@ fn database_login_codes_reach_postgis_commands() {
     let layer = &mut s.map_mut().layers[0];
     let name = layer.name.clone();
     layer.postgis = Some(PostgisEdit {
-        origin: PostgisOrigin { database: address.clone(), table: "roads".into(), family: None, crs: None },
+        origin: PostgisOrigin { database: address.clone(), table: "roads".into(), family: None, crs: None, condition: None },
         key: "id".into(),
         srid: 4326,
         writable: true,

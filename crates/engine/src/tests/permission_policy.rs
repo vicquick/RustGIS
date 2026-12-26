@@ -2775,7 +2775,8 @@ fn permission_policy_images_of_open_layers_do_not_ask() {
     // external driver or remote server.
     let cities = s.map().layer_by_name("Cities").unwrap().id;
     let mut source = SourceLayer::default();
-    source.postgis = Some(PostgisOrigin { database: "policy-db".into(), table: "public.cities".into(), crs: None, family: None });
+    source.postgis =
+        Some(PostgisOrigin { database: "policy-db".into(), table: "public.cities".into(), crs: None, family: None, condition: None });
     s.map_mut().layer_mut(cities).unwrap().source = Some(source);
     allows_pictures(&s, "a streamed database layer");
 

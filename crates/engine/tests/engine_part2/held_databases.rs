@@ -731,3 +731,53 @@ fn postgis_export_layer_filters_and_guards_mid_flight_loads_live() {
     assert!(err.contains("LoadedMidFlight") && err.contains(&table), "{err}");
     assert_eq!(live.count(&table), 2, "concurrently loaded table must remain untouched");
 }
+
+/// A table added with a server filter (`where`, QGIS's provider filter) holds only the rows the
+/// server keeps for it, here those inside the area of another table, which a definition query
+/// can't say. Saved and opened again, the layer reads with the same filter. A filter needs one
+/// table named, can't end its statement, and is read for PostGIS only.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "needs a live PostGIS database with table creation rights in RUSTGIS_TEST_POSTGIS"]
+fn postgis_server_filter_keeps_its_rows_live() {
+    let Some(mut live) = ExportDb::open(&["filtered_points", "filter_area"]) else { return };
+    let [points, area] = [0, 1].map(|i| format!("public.{}", live.tables[i]));
+    live.db
+        .batch_execute(&format!(
+            "CREATE TABLE {points} (id int PRIMARY KEY, kind text, geom geometry(Point, 4326));
+             INSERT INTO {points} VALUES (1, 'a', ST_SetSRID(ST_MakePoint(1, 1), 4326)), (2, 'a', ST_SetSRID(ST_MakePoint(5, 5), 4326)),
+                 (3, 'b', ST_SetSRID(ST_MakePoint(1.5, 1.5), 4326));
+             CREATE TABLE {area} (id int PRIMARY KEY, geom geometry(Polygon, 4326));
+             INSERT INTO {area} VALUES (1, ST_MakeEnvelope(0, 0, 2, 2, 4326));"
+        ))
+        .unwrap();
+    let condition = format!("ST_Intersects(geom, (SELECT ST_Union(geom) FROM {area})) AND kind = 'a'");
+    let mut s = live.session();
+    let r = s
+        .run("layer.addDatabase", &json!({"database": live.url, "layer": points, "where": condition, "stream": true, "name": "Inside"}))
+        .unwrap();
+    assert_eq!(r["streamed"], true, "{r}");
+    let id = r["layer"].as_u64().unwrap() as u32;
+    let source = s.map().layer(id).unwrap().source.as_ref().unwrap();
+    assert_eq!(source.postgis.as_ref().unwrap().condition.as_deref(), Some(condition.as_str()));
+    assert_eq!(source.source_handle().unwrap().info().count, Some(1));
+
+    let text = serde_json::to_string(&s.project).unwrap();
+    let mut t = crate::common::new_session(Project::default());
+    t.run("pg.connect", &json!({"connection": live.url})).unwrap();
+    t.run("project.openText", &json!({"text": text})).unwrap();
+    let source = t.map().layer_by_name("Inside").unwrap().source.as_ref().unwrap();
+    assert!(source.is_open(), "{:?}", source.error);
+    assert_eq!(source.source_handle().unwrap().info().count, Some(1));
+
+    let before = s.map().layers.len();
+    let e = s.run("layer.addDatabase", &json!({"database": live.url, "where": "kind = 'a'"})).unwrap_err();
+    assert!(e.contains("name it with \"layer\""), "{e}");
+    let e = s.run("layer.addDatabase", &json!({"database": live.url, "layer": points, "where": "true; DROP TABLE x"})).unwrap_err();
+    assert!(e.contains("without ';'"), "{e}");
+    let e = s.run("layer.addDatabase", &json!({"database": "mysql://me@127.0.0.1:1/gis", "layer": "t", "where": "true"})).unwrap_err();
+    assert!(e.contains("PostGIS tables only"), "{e}");
+    assert_eq!(s.map().layers.len(), before);
+    let table = live.tables[0].clone();
+    assert_eq!(live.count(&table), 3);
+}

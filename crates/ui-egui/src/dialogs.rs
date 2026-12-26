@@ -7975,7 +7975,13 @@ mod tests {
         let baseline = versions_of(ds.features.rows(), &Default::default(), &[(1, 1), (2, 1), (3, 1)].into_iter().collect());
         let id = app.session.map_mut().add_dataset(ds);
         app.session.map_mut().layer_mut(id).unwrap().postgis = Some(PostgisEdit {
-            origin: PostgisOrigin { database: "postgres:host=127.0.0.1 dbname=test".into(), table: table.into(), family: None, crs: None },
+            origin: PostgisOrigin {
+                database: "postgres:host=127.0.0.1 dbname=test".into(),
+                table: table.into(),
+                family: None,
+                crs: None,
+                condition: None,
+            },
             key: "id".into(),
             srid: 4326,
             writable: true,

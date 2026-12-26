@@ -228,6 +228,16 @@ impl Table {
     }
 }
 
+/// A layer's server condition ([`PostgisSource::open_where`]): trimmed, `None` when blank, and
+/// refused when it could end the statement it is put in.
+pub fn server_condition(condition: Option<&str>) -> Result<Option<String>> {
+    let Some(c) = condition.map(str::trim).filter(|c| !c.is_empty()) else { return Ok(None) };
+    if c.contains(';') {
+        return Err(DataError::Format("the server filter: one SQL expression, without ';'".into()));
+    }
+    Ok(Some(c.to_string()))
+}
+
 /// The family of a PostGIS geometry type name (`MULTIPOLYGON`, `POINTM`, `CURVEPOLYGON`…).
 fn family_of(kind: &str) -> Option<Family> {
     let k = kind.to_ascii_uppercase();
@@ -1727,6 +1737,10 @@ pub struct PostgisSource {
     /// The part of the layer's definition query every read adds to its condition
     /// ([`FeatureSource::narrowed`]).
     pushed: Option<Arc<Where>>,
+    /// An SQL condition on the table's columns the server reads the rows with, as QGIS's
+    /// provider filter (`sql=`) does: every read, count and extent keeps only the rows it keeps.
+    /// It can say what a definition query can't, such as a subquery on another table.
+    condition: Option<String>,
     /// Whether its ids are the rows' numbers as read: a view or partitioned table without a key.
     numbered: bool,
     /// Ends the names a read gives its own columns, so they name none of the table's
@@ -1783,17 +1797,32 @@ impl PostgisSource {
     /// Opens a table's geometry column (`family`: the one family to read of a column of mixed
     /// types). `crs` (`EPSG:…`) is the coordinate system of a geometry that doesn't say its own.
     pub fn open(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>) -> Result<Self> {
-        Self::open_with(conn, table, family, crs, true)
+        Self::open_with(conn, table, family, crs, true, None)
+    }
+
+    /// [`Self::open`], reading only the rows an SQL `condition` on the table's columns keeps (one
+    /// expression, as a `WHERE` clause holds it, without `;`): the server's own filter, which
+    /// every read, count and extent applies. The reads run on a client that only reads.
+    pub fn open_where(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>, condition: Option<&str>) -> Result<Self> {
+        Self::open_with(conn, table, family, crs, true, condition)
     }
 
     /// Opens a table's geometry column for editing (`pg.addLayer`, `pg.discardEdits`, `pg.save`):
     /// skips the open-time other-SRID scan because [`Self::read_editable`] counts other-SRID rows
     /// under the layer's condition and [`Self::notes_beside_rows`] omits open-time SRID notes.
     pub fn open_for_editing(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>) -> Result<Self> {
-        Self::open_with(conn, table, family, crs, false)
+        Self::open_with(conn, table, family, crs, false, None)
     }
 
-    fn open_with(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>, check_other_srid: bool) -> Result<Self> {
+    fn open_with(
+        conn: Arc<Conn>,
+        table: Table,
+        family: Option<Family>,
+        crs: Option<&str>,
+        check_other_srid: bool,
+        condition: Option<&str>,
+    ) -> Result<Self> {
+        let condition = server_condition(condition)?;
         // Probe and cache server identity while opening off the UI thread so reopened project and
         // layer-file PostGIS sources participate in the server-identity replace guard (#4975).
         let _ = conn.server_identity();
@@ -1945,12 +1974,16 @@ impl PostgisSource {
             lonlat_wkb,
             columns,
             pushed: None,
+            condition,
             numbered,
             tag,
             raw,
         };
         let catalog =
             catalog.unwrap_or_else(|| Catalog { indexed: src.has_index(), estimate: src.row_estimate(), extent: src.estimated_extent() });
+        // The catalog's extent is the whole table's: a layer of the rows a condition keeps has
+        // its own measured (when it isn't large).
+        let catalog = if src.condition.is_some() { Catalog { extent: None, ..catalog } } else { catalog };
         src.info.indexed = catalog.indexed;
         let zm = src.probe(&catalog);
         if check_other_srid {
@@ -2208,7 +2241,8 @@ impl PostgisSource {
                 (count, measured, zm)
             }
         };
-        self.info.count = estimate.map(|n| n as u64).or(count);
+        // The catalog's estimate counts the whole table, not the rows a condition keeps.
+        self.info.count = estimate.filter(|_| self.condition.is_none()).map(|n| n as u64).or(count);
         self.info.extent = catalog.extent.or(measured).map(|e| self.to_lonlat(&e)).unwrap_or(Extent::EMPTY);
         zm
     }
@@ -2375,6 +2409,9 @@ impl PostgisSource {
                 Family::Polygons => "2, 3",
             };
             w.push_str(&format!(" AND ST_Dimension({g}) IN ({dims})"));
+        }
+        if let Some(c) = &self.condition {
+            w.push_str(&format!(" AND ({c})"));
         }
         w
     }
@@ -3353,6 +3390,7 @@ mod tests {
             lonlat_wkb: String::new(),
             columns: Vec::new(),
             pushed: None,
+            condition: None,
             numbered: false,
             tag: String::new(),
             raw: Vec::new(),
@@ -3382,6 +3420,31 @@ mod tests {
         let renamed = [Field::new("wk", FieldType::Integer), Field::new("site", FieldType::Text)];
         let query = crate::query::parse("wk = 49", &crate::Dataset::new("t", GeometryType::Point, renamed.to_vec())).unwrap();
         assert!(src.narrowed(&query, &renamed).is_none());
+    }
+
+    /// A server condition (QGIS's provider filter) is part of every read's `WHERE`, with the box
+    /// and a definition query's part both still added after it; one that could end the
+    /// statement is refused, and a blank one is none.
+    #[test]
+    fn a_server_condition_is_part_of_every_read() {
+        let mut src = source("POINT");
+        src.condition = server_condition(Some(" ST_Intersects(geom, (SELECT ST_Union(geom) FROM a.b)) ")).unwrap();
+        let (sql, params) = src.condition(Some(Extent::new(0.0, 0.0, 1.0, 1.0)));
+        assert!(sql.ends_with(" AND (ST_Intersects(geom, (SELECT ST_Union(geom) FROM a.b)))"), "{sql}");
+        assert!(sql.contains("&& ST_MakeEnvelope($1, $2, $3, $4, 0)"), "{sql}");
+        assert_eq!(params.len(), 4);
+        assert!(src.filter_srid(false, "<>").ends_with(" AND (ST_Intersects(geom, (SELECT ST_Union(geom) FROM a.b)))"));
+        src.info.fields = vec![Field::new("week", FieldType::Integer)];
+        src.columns = vec![compared("week", "int4", FieldType::Integer, true)];
+        let ds = crate::Dataset::new("t", GeometryType::Point, src.info.fields.clone());
+        let (narrowed, _) = src.narrowed_by(&crate::query::parse("week = 49", &ds).unwrap(), &ds.fields).unwrap();
+        let (sql, params) = narrowed.condition(None);
+        let (kept, pushed) = sql.split_once(" AND (ST_Intersects(geom, (SELECT ST_Union(geom) FROM a.b))) AND (").unwrap();
+        assert!(!kept.contains("ST_Union") && pushed.contains("\"week\" = $1::int8"), "{sql}");
+        assert_eq!(params.len(), 1);
+        assert!(server_condition(Some("true; DROP TABLE t")).is_err());
+        assert_eq!(server_condition(Some("  ")).unwrap(), None);
+        assert_eq!(server_condition(None).unwrap(), None);
     }
 
     thread_local! {

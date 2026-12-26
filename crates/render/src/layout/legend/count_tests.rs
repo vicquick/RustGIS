@@ -392,6 +392,7 @@ fn a_database_table_is_not_read_for_counts() {
             table: "pts".into(),
             family: None,
             crs: None,
+            condition: None,
         });
     }
     assert_eq!(counted(&mut map, false, false), ["pts", "a"]);

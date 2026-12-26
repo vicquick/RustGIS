@@ -297,6 +297,7 @@ fn peer_embedder_open_peer_text_never_loads_remembered_credentials() {
         table: "public.parcels".into(),
         crs: None,
         family: Some(rustgis_data::source::Family::Points),
+        condition: None,
     });
     pg_layer.source = Some(pg_src);
     incoming.map_mut().add_layer(pg_layer);
@@ -391,6 +392,7 @@ fn non_reserved_scopes_do_not_auto_resolve_saved_keychain_logins() {
         table: "public.parcels".into(),
         crs: None,
         family: Some(rustgis_data::source::Family::Points),
+        condition: None,
     });
     pg_layer.source = Some(pg_src);
     let pg_lyr_text = serde_json::to_string(&pg_layer).unwrap();
