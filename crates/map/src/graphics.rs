@@ -258,7 +258,7 @@ impl TokenValues {
     /// The values a map's dynamic text shows at `scale`, now.
     pub fn of(map: &crate::Map, scale: f64) -> Self {
         TokenValues {
-            map: map.name.clone(),
+            map: map.shown_name().to_string(),
             scale,
             crs: map.projection.label(),
             layers: map.layers.iter().filter(|l| !l.graphics).count(),

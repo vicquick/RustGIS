@@ -1361,6 +1361,7 @@ fn report_pages_bytes(
     let mut tables = Vec::new();
     // What the page budget does to its pages' resolution, each said once (#3463).
     let mut scale_notes = Vec::<String>::new();
+    let mut themes = super::layout::ThemeNotes::default();
     // Counted, and stopped on Cancel, a page at a time.
     rustgis_data::progress::begin(n);
     for k in 0..n {
@@ -1369,6 +1370,9 @@ fn report_pages_bytes(
             Some(rustgis_render::report::Page::Layout(li)) => Some(*li),
             _ => None,
         };
+        // A layout's page as its frames' map themes show it, put back once it is drawn.
+        let mut themed = super::layout::ThemedPage::new(s, page_layout, &mut themes);
+        let s = themed.session();
         if let Some(li) = page_layout
             && let Some(layout) = s.project.layouts.get(li)
         {
@@ -1405,6 +1409,7 @@ fn report_pages_bytes(
             say_sections_not_drawn(s, pages, 1);
             say_report_pictures(s, pages, 1);
             say_report_scale(s, scale_notes);
+            themes.say(s);
             let png = super::exports::held_to(download, |limit| rustgis_render::png::within(&img, limit))?;
             return Ok((png, pages.len()));
         }
@@ -1450,6 +1455,7 @@ fn report_pages_bytes(
     say_sections_not_drawn(s, pages, n);
     say_report_pictures(s, pages, n);
     say_report_scale(s, scale_notes);
+    themes.say(s);
     let pdf = super::exports::held_to(download, |limit| rustgis_render::pdf::write_within(&out, &doc.title, limit))?;
     Ok((pdf, pages.len()))
 }

@@ -80,6 +80,10 @@ pub(super) fn layout_page(
     region: Option<[f64; 4]>,
     draw: impl FnOnce(&Layout, &mut [Map], &rustgis_render::layout::PageInfo) -> Result<tiny_skia::Pixmap, String>,
 ) -> Result<tiny_skia::Pixmap, String> {
+    let mut themes = ThemeNotes::default();
+    let mut page = ThemedPage::new(s, Some(li), &mut themes);
+    let s = page.session();
+    themes.say(s);
     let layout = s.project.layouts.get(li).ok_or("no layout")?.clone();
     if let Some(note) = named_fonts_unread(&layout) {
         s.warn(note);
@@ -306,7 +310,12 @@ pub(in crate::cmd::layout) fn layout_bytes_inner(
     let mut gaps = SectionGaps::new();
     let mut profiles = ProfileNotes::new();
     // A series' pages move its frame only: its colorbars say the same on every page (#5197).
-    let colorbars = rustgis_render::layout::colorbars_said(&saved, &s.project.maps);
+    let mut themes = ThemeNotes::default();
+    let colorbars = {
+        let mut page = ThemedPage::new(s, Some(li), &mut themes);
+        let project = &page.session().project;
+        project.layouts.get(li).map(|l| rustgis_render::layout::colorbars_said(l, &project.maps)).unwrap_or_default()
+    };
     // Each table cut on a page, as its first such page cut it.
     let mut cut = BTreeMap::<u32, rustgis_render::layout::TableCut>::new();
     // The pages whose frame stayed where it was, and those fitted by their feature's box, said
@@ -325,6 +334,9 @@ pub(in crate::cmd::layout) fn layout_bytes_inner(
                 let fit = series_step(s, &json!({"layout": li, "page": page}))?.1;
                 fits.add(*page, fit);
             }
+            // The page as its frames' themes show it, put back once it is drawn and measured.
+            let mut themed = ThemedPage::new(s, Some(li), &mut themes);
+            let s = themed.session();
             let layout = s.project.layouts.get(li).ok_or("no layout")?;
             let info = rustgis_render::layout::PageInfo {
                 page: page + 1,
@@ -437,6 +449,7 @@ pub(in crate::cmd::layout) fn layout_bytes_inner(
         *cur = saved.clone();
     }
     let (pages, png) = result?;
+    themes.say(s);
     say_series_fits(s, &fits);
     if let Some(note) = rustgis_render::layout::clipped_text_notice(&saved, &clipped.into_iter().collect::<Vec<_>>()) {
         s.warn(note);
@@ -728,6 +741,10 @@ fn layout_svg(s: &mut Session, li: usize, dpi: f64, download: Option<(crate::cmd
         pages: series.as_ref().map_or(1, |i| i.0),
         page_name: series.map(|i| i.1).unwrap_or_default(),
     };
+    let mut themes = ThemeNotes::default();
+    let mut page = ThemedPage::new(s, Some(li), &mut themes);
+    let s = page.session();
+    themes.say(s);
     // Rendering borrows the current layout; it does not step or modify the series page.
     let layout = s.project.layouts.get(li).ok_or("no layout")?;
     let clipped = rustgis_render::layout::clipped_text(layout, &s.project.maps, dpi, &info);

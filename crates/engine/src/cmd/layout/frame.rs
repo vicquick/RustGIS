@@ -134,6 +134,30 @@ pub(in crate::cmd::layout) fn frame_of(l: &Layout, p: &Value) -> Result<u32, Str
     }
 }
 
+/// Gives a map frame the theme of its map it is drawn in, or none.
+pub(in crate::cmd::layout) fn frame_theme_set(s: &mut Session, p: &Value) -> CmdResult {
+    let li = index(s, p)?;
+    let l = s.project.layouts.get(li).ok_or("no layout")?;
+    if p.get("frame").is_none_or(Value::is_null) {
+        return Err("frame is required".into());
+    }
+    let frame = frame_of(l, p)?;
+    let theme = match p.get("theme") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(name)) => {
+            let map = frame_map(s, l, frame)?;
+            Some(map.theme(name).ok_or_else(|| format!("no map theme '{name}' in {}", map.name))?.name.clone())
+        }
+        Some(_) => return Err("theme is a map theme's name, or null for none".into()),
+    };
+    let l = s.project.layouts.get_mut(li).ok_or("no layout")?;
+    match &theme {
+        Some(name) => l.frame_themes.insert(frame, name.clone()),
+        None => l.frame_themes.remove(&frame),
+    };
+    Ok(json!({"frame": frame, "theme": theme}))
+}
+
 pub(in crate::cmd::layout) const ONLY_GRID_LABEL_SIZE: &str = "only grids take labelSize (a map frame's in its \"grid\" options)";
 
 /// What a change of grid type in `p` cleared of `base`'s steps (#4067), for a notice with its loss

@@ -1010,6 +1010,7 @@ const COMMAND_CAPABILITIES: &[(&str, CommandCheck)] = &[
     (super::FRAME_PICTURE_TEXT_SHADOW, command_shadows_frame_picture_text),
     (super::TABLE_DEFINITION_QUERY, command_sets_table_definition_query),
     ("layout-picture-clip", command_clips_picture),
+    (super::MAP_THEMES, command_uses_map_themes),
 ];
 
 /// A saved `layer.definitionQuery` targeting a standalone table via `"table"` (#4075): an older
@@ -2370,6 +2371,27 @@ fn command_dates_day_first(id: &str, params: &Value) -> bool {
         "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_dates_day_first)),
         _ => false,
     }
+}
+
+/// A command that makes or applies a map theme, or has a layout show one: an older reader doesn't
+/// have the theme commands, and sets a map series up without its `themeField`. Taking a frame's
+/// theme off, removing a theme and listing them leave nothing an older reader would lose.
+fn command_uses_map_themes(id: &str, params: &Value) -> bool {
+    match id {
+        "theme.set" | "theme.save" | "theme.apply" => true,
+        "layout.frameTheme" => params.get("theme").is_some_and(|t| !t.is_null()),
+        "layout.series" => params.get("themeField").is_some_and(|f| !f.is_null()),
+        "layout.import" | "report.existingTemplate" => {
+            imported_layout(id, params, &["\"frame_themes\"", "\"theme_field\""]).is_some_and(|l| shows_map_themes(&l))
+        }
+        "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_uses_map_themes)),
+        _ => false,
+    }
+}
+
+/// Whether a layout has a frame or a map series that shows map themes.
+fn shows_map_themes(layout: &rustgis_map::layout::Layout) -> bool {
+    !layout.frame_themes.is_empty() || layout.series.as_ref().is_some_and(|s| s.theme_field.is_some())
 }
 
 /// A saved `layout.publication` written in a language other than English (#3740): an older
@@ -4315,7 +4337,9 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
     let mut keyframe_turn = false;
     let mut undef_kept = false;
     let mut empty_group_order = false;
+    let mut themes = false;
     for map in maps {
+        themes |= !map.themes.is_empty();
         // A keyframe keeping a bearing or pitch (#4497), 0 included: an older reader would play
         // and export it at the camera's own and save it without, so it would follow the camera.
         keyframe_turn |= map.animation.iter().any(rustgis_map::view::Keyframe::keeps_turn);
@@ -4517,6 +4541,7 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
         (undef_kept, "grads-undef-kept"),
         (keyframe_turn, super::KEYFRAME_TURN),
         (empty_group_order, super::EMPTY_GROUP_ORDER),
+        (themes, super::MAP_THEMES),
     ]
     .into_iter()
     .filter_map(|(used, name)| used.then_some(name))
@@ -4769,6 +4794,7 @@ fn layout_capabilities(layouts: &[rustgis_map::layout::Layout]) -> Vec<&'static 
         (elements().any(bar_details), "layout-scale-bar-details"),
         (layouts.iter().any(|l| l.paper.is_some()), "layout-page-color"),
         (layouts.iter().any(|l| l.day_first_date), "layout-day-first-date"),
+        (layouts.iter().any(shows_map_themes), super::MAP_THEMES),
         (elements().any(text_statistics), "layout-text-statistics"),
     ]
     .into_iter()
@@ -6399,6 +6425,13 @@ mod tests {
             (&["layout-picture-source"], "layout.update", json!({"element": 1, "path": "logo.png"})),
             (&["layout-picture-clip"], "layout.update", json!({"element": 1, "clip": "circle"})),
             (&["layout-picture-clip"], "layout.addElement", json!({"kind": "picture", "image": "iVBORw0KGgo=", "clip": "rounded"})),
+            (&[crate::project::MAP_THEMES], "theme.set", json!({"name": "Survey", "layers": [{"layer": 1}]})),
+            (&[crate::project::MAP_THEMES], "theme.save", json!({"name": "Survey"})),
+            (&[crate::project::MAP_THEMES], "theme.apply", json!({"name": "Survey"})),
+            (&[crate::project::MAP_THEMES], "layout.frameTheme", json!({"frame": 1, "theme": "Survey"})),
+            (&[], "layout.frameTheme", json!({"frame": 1, "theme": null})),
+            (&[crate::project::MAP_THEMES], "layout.series", json!({"layer": "Sheets", "themeField": "theme"})),
+            (&[], "layout.series", json!({"layer": "Sheets", "themeField": null})),
             (&[], "layout.update", json!({"element": 1, "clip": "rectangle"})),
             (&[], "layout.update", json!({"element": 1, "clip": " Rectangle "})),
             (&["layout-picture-clip"], "layout.update", json!({"element": 1, "clip": "rectangle", "radius": 2})),

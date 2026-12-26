@@ -356,8 +356,14 @@ fn preview(app: &mut RustGisApp, ui: &mut Ui, i: usize, t: &Tokens) {
         let (drawn, said) = rustgis_engine::render::shadows_said(|| {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<_, String> {
                 let page = page.min(pages.len().saturating_sub(1));
-                let (pm, _, _) =
-                    rustgis_engine::render::report::draw_page(doc, pages, page, 60.0, &s.project.layouts, &mut s.project.maps)?;
+                let layout = match pages.get(page) {
+                    Some(rustgis_engine::render::report::Page::Layout(li)) => Some(*li),
+                    _ => None,
+                };
+                // What a theme leaves out is said by the layout's view and by an export.
+                let mut themed = rustgis_engine::cmd::layout::ThemedPage::new(s, layout, &mut Default::default());
+                let project = &mut themed.session().project;
+                let (pm, _, _) = rustgis_engine::render::report::draw_page(doc, pages, page, 60.0, &project.layouts, &mut project.maps)?;
                 Ok((pm, page, pages.len()))
             }))
             .unwrap_or_else(|payload| Err(crate::bug("the preview", payload.as_ref())))

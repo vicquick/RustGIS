@@ -78,6 +78,8 @@ mod series;
 pub use series::*;
 mod text;
 pub(crate) use text::*;
+mod themes;
+pub use themes::*;
 mod update;
 use update::*;
 mod view;
@@ -548,7 +550,10 @@ pub fn commands() -> Vec<C> {
             Ok(crate::cmd::shown::ahead(s, "layout.frameZoom", p).into())
         }),
         C::new("layout.series", "Map Series", "Publish › Map Frames", series).inputs(series_inputs).roles(&[]).effects(crate::policy::Effects::NONE).params(
-            r#"{"layout"?, "layer": index layer name|id, "nameField"?: string, "frame"?: a map frame's id or name, "margin"?: 0..5 (the fraction of the feature's extent on the map added on each side; 0 fits it to the frame edge to edge; 0.1 by default), "off"?: bool}"#,
+            r#"{"layout"?, "layer": index layer name|id, "nameField"?: string, "frame"?: a map frame's id or name, "margin"?: 0..5 (the fraction of the feature's extent on the map added on each side; 0 fits it to the frame edge to edge; 0.1 by default), "themeField"?: string (the field whose value names the map theme the frame shows on each page, before its own; a blank value leaves the frame its own), "off"?: bool}"#,
+        ),
+        C::new("layout.frameTheme", "Map Frame Theme", "Publish › Map Frames", frame_theme_set).inputs(frame_theme_inputs).roles(&[]).effects(crate::policy::Effects::NONE).params(
+            r#"{"layout"?, "frame": a map frame's id or name, "theme"?: a theme of its map (theme.set; the frame is drawn in it, the map stays as it is) | null (none; the default)}"#,
         ),
         C::new("layout.seriesPage", "Map Series Page", "Publish › Map Frames", series_page).inputs(series_page_inputs).roles(&[]).effects(crate::policy::Effects::NONE).params(r#"{"layout"?, "page": number|"next"|"previous"}"#),
         C::new("layout.seriesRefresh", "Refresh Map Series", "Publish › Map Frames", |s, p| series_page(s, &json!({"layout": p.get("layout"), "page": "current"}))).inputs(series_page_inputs).roles(&[]).effects(crate::policy::Effects::NONE)

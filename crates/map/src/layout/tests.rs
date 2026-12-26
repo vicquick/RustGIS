@@ -3686,3 +3686,31 @@ fn placing_a_frame_notes_no_conversion() {
     assert!(map.to_map(at).is_some());
     assert!(!take_converted().is_empty(), "a conversion that places data is noted");
 }
+
+/// The themes frames show and the series' theme field come back as saved; a layout without them is
+/// written as before there were any, and a theme goes with its frame.
+#[test]
+fn frame_themes_round_trip_and_go_with_their_frame() {
+    let mut l = Layout::new("L", 200.0, 100.0);
+    let frame = || -> ElementKind {
+        serde_json::from_value(serde_json::json!({"MapFrame": {"map": "M", "center": {"x": 0, "y": 0}, "scale": 1e6}})).unwrap()
+    };
+    let (a, b) = (l.add("A", (0.0, 0.0, 90.0, 90.0), frame()), l.add("B", (100.0, 0.0, 90.0, 90.0), frame()));
+    l.series = Some(MapSeries { frame: a, layer: "Sheets".into(), name_field: String::new(), theme_field: None, margin: 0.1, page: 0 });
+    let bare = serde_json::to_string(&l).unwrap();
+    assert!(!bare.contains("theme"), "{bare}");
+    assert_eq!(serde_json::to_string(&serde_json::from_str::<Layout>(&bare).unwrap()).unwrap(), bare);
+
+    l.frame_themes.insert(b, "Survey".into());
+    l.series.as_mut().unwrap().theme_field = Some("theme".into());
+    let mut read: Layout = serde_json::from_str(&serde_json::to_string(&l).unwrap()).unwrap();
+    assert_eq!(read, l);
+    assert!(read.clamp().is_empty());
+    assert_eq!(read, l);
+    // A theme of a frame that isn't there, which only a hand-edited file has, is dropped and said.
+    read.frame_themes.insert(99, "Survey".into());
+    assert_eq!(read.clamp().page_adjusted, 1);
+    assert_eq!(read.frame_themes, l.frame_themes);
+    assert!(read.remove(b));
+    assert!(read.frame_themes.is_empty());
+}

@@ -211,6 +211,13 @@ refuses them instead of moving the empty group to the end of its level and savin
 without the anchor. Groups that hold layers, and unanchored empty groups (`before` omitted),
 require nothing.
 
+Projects and map files with map themes (`themes` on a map), and projects and layout files whose
+frames or map series show them (`frame_themes` on a layout, `theme_field` on its series), require
+`map-themes`, so an older reader refuses them instead of drawing those frames as the map is and
+saving the file again without the themes. A saved `theme.set`, `theme.save` or `theme.apply`, a
+`layout.frameTheme` that gives a theme (`null` doesn't), a `layout.series` with a `themeField`, and
+a `layout.import`, `report.existingTemplate` or script step that has any of these require it too.
+
 Projects, model files and web tools that save a percent-slope function require `slope-percent`:
 an older reader must refuse them rather than run the saved function in degrees. Project
 requirements also cover executable task steps, replayable history and notebook command cells.

@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "name": "Map themes",
+  "requires": ["map-themes"],
+  "active_map": 0,
+  "maps": [
+    {
+      "name": "Map",
+      "layers": [],
+      "themes": [{"name": "Survey", "layers": [{"layer": 1}, {"layer": 2, "style": "Bold"}]}],
+      "basemap": "Paper",
+      "camera": {"center": {"x": 0, "y": 0}, "res": 30000}
+    }
+  ],
+  "layouts": [
+    {
+      "name": "Sheets",
+      "width": 297,
+      "height": 210,
+      "elements": [
+        {"id": 1, "name": "Map", "x": 10, "y": 10, "w": 130, "h": 190, "kind": {"MapFrame": {"map": "Map", "center": {"x": 0, "y": 0}, "scale": 1000000}}},
+        {"id": 2, "name": "Map 2", "x": 150, "y": 10, "w": 130, "h": 190, "kind": {"MapFrame": {"map": "Map", "center": {"x": 0, "y": 0}, "scale": 1000000}}}
+      ],
+      "series": {"frame": 1, "layer": "Sheets", "name_field": "name", "theme_field": "theme", "margin": 0.1, "page": 0},
+      "frame_themes": {"2": "Survey"}
+    }
+  ]
+}

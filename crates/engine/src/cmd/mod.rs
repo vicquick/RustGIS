@@ -85,6 +85,7 @@ pub mod surface;
 pub mod symbology_copy;
 pub mod table_stats;
 pub(crate) mod terrain_blocks;
+pub mod theme;
 pub mod tile_export;
 pub mod tiles;
 pub mod time;
@@ -141,6 +142,7 @@ pub fn all() -> Vec<CommandSpec> {
     v.extend(presentation::commands());
     v.extend(notebook::commands());
     v.extend(items::commands());
+    v.extend(theme::commands());
     v.extend(design::commands());
     v.extend(workflows::commands());
     v.extend(effects::commands());

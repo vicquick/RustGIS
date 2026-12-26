@@ -230,7 +230,7 @@ pub fn commands() -> Vec<C> {
             Ok(json!({"name": name}))
         }).transition(rename_transition).inputs(map_inputs).roles(&[]).effects(crate::policy::Effects::NONE)
         .params(r#"{"name": string (the new name; a number is added when another map has it), "map"?: name (default: the active map)}"#),
-        C::new("map.duplicate", "Duplicate Map", "Browser", duplicate_map).transition(unmodelled_transition).inputs(duplicate_inputs).roles(&[]).effects(crate::policy::Effects::NONE)
+        C::new("map.duplicate", "Duplicate Map", "Browser", duplicate_map).transition(unmodelled_transition).inputs(map_with_layers_inputs).roles(&[]).effects(crate::policy::Effects::NONE)
             .params(r#"{"map"?: name (default: the active map), "name"?: string (default: "<map> copy"; a number is added when another map has it)}"#),
         C::new("map.remove", "Delete Map", "Browser", |s, p| {
             if s.project.maps.len() < 2 {
@@ -1966,7 +1966,7 @@ pub fn map_projection_for(crs: rustgis_data::raster::Crs) -> Result<Projection, 
 }
 
 /// Uses the strict map selector for operations that accept map names or null.
-fn map_inputs(input: &super::InputContext<'_>, p: &Value) -> Result<super::Inputs, String> {
+pub(super) fn map_inputs(input: &super::InputContext<'_>, p: &Value) -> Result<super::Inputs, String> {
     let s = input;
     let map = s.project.maps.get(map_at(input, p)?).ok_or("no map")?;
     let mut inputs = super::Inputs::layers(std::iter::empty());
@@ -1989,8 +1989,8 @@ fn required_map_inputs(input: &super::InputContext<'_>, p: &Value) -> Result<sup
     inputs.maps.push(map.instance_id());
     Ok(inputs)
 }
-/// Binds the map and layer incarnations that duplication will clone.
-fn duplicate_inputs(input: &super::InputContext<'_>, p: &Value) -> Result<super::Inputs, String> {
+/// Binds the map and layer incarnations that duplication clones, or a theme shows and hides.
+pub(super) fn map_with_layers_inputs(input: &super::InputContext<'_>, p: &Value) -> Result<super::Inputs, String> {
     let s = input;
     let map = s.project.maps.get(map_at(input, p)?).ok_or("no map")?;
     let mut inputs = super::Inputs::layers(map.layers.iter().map(|l| (map, l)));

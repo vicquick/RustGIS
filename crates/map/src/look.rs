@@ -481,6 +481,8 @@ impl MapLook {
             layers: _,
             service_groups: _,
             groups,
+            // What the map could show; what it shows is its layers' own.
+            themes: _,
             basemap,
             paper,
             tiles,
@@ -509,6 +511,7 @@ impl MapLook {
             // What a dialog tells groups apart by; nothing drawn.
             group_instances: _,
             reads_left: _,
+            printed_name,
         } = map;
         MapLook {
             map: Map {
@@ -517,6 +520,7 @@ impl MapLook {
                 layers: Vec::new(),
                 service_groups: Vec::new(),
                 groups: groups.clone(),
+                themes: Vec::new(),
                 basemap: *basemap,
                 paper: *paper,
                 tiles: tiles.clone(),
@@ -543,6 +547,7 @@ impl MapLook {
                 instance_id: *instance_id,
                 group_instances: Default::default(),
                 reads_left: false,
+                printed_name: printed_name.clone(),
             },
         }
     }
@@ -559,6 +564,7 @@ impl MapLook {
             // A service's layers are drawn as layers; the groups only list them.
             service_groups: _,
             groups,
+            themes: _,
             basemap,
             paper,
             tiles,
@@ -586,8 +592,10 @@ impl MapLook {
             instance_id,
             group_instances: _,
             reads_left: _,
+            printed_name,
         } = &self.map;
         *name == map.name
+            && *printed_name == map.printed_name
             && groups.len() == map.groups.len()
             && groups.iter().zip(&map.groups).all(|(a, b)| same_group(a, b))
             && *basemap == map.basemap

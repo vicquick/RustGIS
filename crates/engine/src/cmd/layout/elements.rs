@@ -23,6 +23,10 @@ pub(in crate::cmd::layout) fn duplicate_element(s: &mut Session, p: &Value) -> C
         c.anchor = e.anchor;
         c.shadow = e.shadow;
     }
+    // A map frame's copy shows the theme it shows.
+    if let Some(theme) = l.frame_themes.get(&id).cloned() {
+        l.frame_themes.insert(copy, theme);
+    }
     // A profile's copy keeps beside the same frame: its box is the frame's side.
     l.fit_profiles();
     if profile {

@@ -44,6 +44,7 @@ mod shared_projection;
 pub mod slots;
 pub mod source;
 pub mod texture_light;
+pub mod theme;
 pub use slots::{LayerRole, Slot, SlotPos, TileRole};
 pub mod symbol_by;
 pub mod symbology;
@@ -3792,6 +3793,10 @@ pub struct Map {
     /// Layer groups (#413).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<LayerGroup>,
+    /// Named sets of layers the map can be put into, which layout frames and map series pages
+    /// show without changing it ([`theme::MapTheme`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub themes: Vec<theme::MapTheme>,
     pub basemap: Basemap,
     /// The blank basemap's paper (#2532): its colour where a blank map would draw white, so a
     /// map frame can sit on a coloured page. Drawn opaque ([`Map::blank_paper`]); only kept with
@@ -3873,6 +3878,10 @@ pub struct Map {
     /// ([`Map::leave_reads`]).
     #[serde(skip)]
     reads_left: bool,
+    /// On a copy drawn for a theme, which has a name of its own: the name of the map it was made
+    /// of, which texts print ([`Map::shown_name`]).
+    #[serde(skip)]
+    printed_name: Option<String>,
 }
 
 fn earth() -> String {
@@ -3952,6 +3961,7 @@ impl Map {
             layers,
             service_groups: _,
             groups: _,
+            themes: _,
             basemap: _,
             paper: _,
             tiles: _,
@@ -3978,6 +3988,7 @@ impl Map {
             instance_id: _,
             group_instances: _,
             reads_left: _,
+            printed_name: _,
         } = self;
         layers.iter().any(|l| l.any_saved_crs(pred))
     }
@@ -4003,6 +4014,7 @@ impl Map {
             layers: Vec::new(),
             service_groups: Vec::new(),
             groups: Vec::new(),
+            themes: Vec::new(),
             basemap: Basemap::Paper,
             paper: None,
             tiles: Vec::new(),
@@ -4029,6 +4041,7 @@ impl Map {
             instance_id: next_layer_instance(),
             group_instances: Default::default(),
             reads_left: false,
+            printed_name: None,
         }
     }
 
@@ -6558,6 +6571,7 @@ impl Map {
             layers,
             service_groups,
             groups: _,
+            themes: _,
             basemap: _,
             paper: _,
             tiles,
@@ -6584,6 +6598,7 @@ impl Map {
             instance_id: _,
             group_instances: _,
             reads_left: _,
+            printed_name: _,
         } = self;
         let mut out = Vec::new();
         for (group, g) in service_groups.iter().enumerate() {

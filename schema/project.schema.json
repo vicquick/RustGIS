@@ -1563,7 +1563,8 @@
           "empty-group-order",
           "table-definition-query",
           "shaded-relief-tones",
-          "layout-picture-clip"
+          "layout-picture-clip",
+          "map-themes"
         ],
         "type": "string"
       },
@@ -1817,7 +1818,8 @@
     "empty-group-order",
     "table-definition-query",
     "shaded-relief-tones",
-    "layout-picture-clip"
+    "layout-picture-clip",
+    "map-themes"
   ],
   "x-rustgis-reads-format": 2,
   "x-rustgis-writes-format": 2

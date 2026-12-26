@@ -272,6 +272,7 @@ pub const CAPABILITIES: &[&str] = &[
     TABLE_DEFINITION_QUERY,
     "shaded-relief-tones",
     "layout-picture-clip",
+    MAP_THEMES,
 ];
 /// A standalone table with a definition query (`Table::definition_query`, #4075): an older reader
 /// would open the table without it and save the project again without the query.
@@ -289,6 +290,9 @@ pub(crate) const KEYFRAME_TURN: &str = "keyframe-turn";
 /// #4065): an older reader would list it at the end of its level and save the project without
 /// the anchor.
 pub(crate) const EMPTY_GROUP_ORDER: &str = "empty-group-order";
+/// Map themes, and the layout frames and map series that show them: a reader without them would
+/// draw those frames as the map is, and save the project without the themes.
+pub(crate) const MAP_THEMES: &str = "map-themes";
 /// An offline area keeping the versions that lost a sync or a Bring Back
 /// (`OfflineArea::conflicts`, #2468): an older reader would save it again without them.
 pub(crate) const FIELD_CONFLICTS: &str = "field-conflicts";
@@ -4391,7 +4395,7 @@ pub(crate) fn layout_notices(
     });
     say(
         LossCode::ChangedRepaired,
-        "{name}: the page size, guides, page colour or map series margin of {n} layout(s) adjusted {when} (in {places})",
+        "{name}: the page size, guides, page colour, map series margin or frame themes of {n} layout(s) adjusted {when} (in {places})",
         |r| r.page_adjusted,
     );
     say(

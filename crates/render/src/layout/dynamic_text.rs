@@ -43,7 +43,7 @@ pub fn expand(t: &str, layout: &Layout, info: &PageInfo, frame: Option<(&Map, ru
     let t = if layout.day_first_date { t.replace("{date}", &rustgis_map::graphics::day_first_date(now)) } else { t };
     let v = match frame {
         Some((m, cam)) => rustgis_map::graphics::TokenValues {
-            map: m.name.clone(),
+            map: m.shown_name().to_string(),
             scale: scale.unwrap_or(0.0),
             crs: m.projection.label(),
             layers: m.layers.iter().filter(|l| !l.graphics).count(),

@@ -263,7 +263,8 @@ fn run(jobs: mpsc::Receiver<Option<Work>>) {
                 }
                 assert!(!panic, "a bug in drawing, said in {}", crate::i18n::current().code());
             }
-            draw_view_page(&layout, copy.maps_mut(), dpi, &info, pictures)
+            let (maps, styles) = copy.parts_mut();
+            draw_view_page(&layout, maps, styles, dpi, &info, pictures)
         }));
         let crs_used = rustgis_engine::data::raster::crs::take_used();
         // Its conversions are noted for this thread alone ([`on_worker`]), and nothing here says them.
@@ -313,7 +314,8 @@ fn pan(job: PanJob) {
             }
             assert!(!panic, "a bug in drawing a pan, said in {}", crate::i18n::current().code());
         }
-        pan_pixmap(&layout, copy.maps_mut(), id, size)
+        let (maps, styles) = copy.parts_mut();
+        pan_pixmap(&layout, maps, styles, id, size)
     }));
     let crs_used = rustgis_engine::data::raster::crs::take_used();
     let _ = rustgis_engine::data::raster::crs::take_converted();

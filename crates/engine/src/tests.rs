@@ -288,6 +288,8 @@ mod transparent_export;
 
 #[path = "tests/layout_preview.rs"]
 mod layout_preview;
+#[path = "tests/map_themes.rs"]
+mod map_themes;
 
 #[path = "tests/tile_json_zoom.rs"]
 mod tile_json_zoom;

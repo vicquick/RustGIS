@@ -2113,8 +2113,14 @@ fn land_series(
             series.small += usize::from(sc <= rustgis_map::layout::MIN_FRAME_SCALE);
         }
     }
-    layout.series =
-        Some(rustgis_map::layout::MapSeries { frame: read.frame, layer: shown.name.clone(), name_field, margin: read.margin, page: 0 });
+    layout.series = Some(rustgis_map::layout::MapSeries {
+        frame: read.frame,
+        layer: shown.name.clone(),
+        name_field,
+        theme_field: None,
+        margin: read.margin,
+        page: 0,
+    });
     true
 }
 

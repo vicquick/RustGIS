@@ -76,6 +76,17 @@ pub(in crate::cmd::layout) fn series_inputs(input: &crate::cmd::InputContext<'_>
     inputs.state = json!({"layout":index(input,p)?,"instance":layout.instance_id(),"frame":frame});
     Ok(inputs)
 }
+/// Binds the layout, the frame and its map, whose themes are looked up.
+pub(in crate::cmd::layout) fn frame_theme_inputs(input: &crate::cmd::InputContext<'_>, p: &Value) -> Result<crate::cmd::Inputs, String> {
+    let mut inputs = object_inputs(input, p)?;
+    let layout = input.project.layouts.get(index(input, p)?).ok_or("no layout")?;
+    let frame = frame_of(layout, p)?;
+    inputs.state["frame"] = json!(frame);
+    if let Ok(map) = frame_map(input, layout, frame) {
+        inputs.maps.push(map.instance_id());
+    }
+    Ok(inputs)
+}
 /// Binds the stored series frame/layer before changing its current page.
 pub(in crate::cmd::layout) fn series_page_inputs(input: &crate::cmd::InputContext<'_>, p: &Value) -> Result<crate::cmd::Inputs, String> {
     let s = input;
@@ -221,7 +232,7 @@ pub(crate) fn render_inputs_at(input: &impl crate::cmd::InputSource, li: usize) 
             inputs.extend(crate::cmd::tiles::render_inputs(map));
         }
     }
-    inputs.state = json!({"layout":li,"name":layout.name,"instance":layout.instance_id(),"selectors":layout.elements.iter().filter_map(|e| element_selectors(&e.kind).map(|v|(e.id,v))).collect::<Vec<_>>(),"series":layout.series,"tiles":inputs.state});
+    inputs.state = json!({"layout":li,"name":layout.name,"instance":layout.instance_id(),"selectors":layout.elements.iter().filter_map(|e| element_selectors(&e.kind).map(|v|(e.id,v))).collect::<Vec<_>>(),"series":layout.series,"themes":layout.frame_themes,"tiles":inputs.state});
     inputs
 }
 

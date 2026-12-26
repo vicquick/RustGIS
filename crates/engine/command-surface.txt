@@ -206,6 +206,7 @@ info.fileColumns path delimiter? layer? crs?
 info.fileLayers path crs? link?
 info.infographic layer?
 info.project nameFilter? includeFields?
+info.themes map?
 job.new name description? assigned? viewExtent?
 job.remove job
 job.update job status? assigned? description?
@@ -317,6 +318,7 @@ layout.close
 layout.duplicate name? layout? newName?
 layout.duplicateElement layout? element dx? dy?
 layout.export layout? path dpi? allPages? georeference? pdf?
+layout.frameTheme layout? frame theme?
 layout.frameZoom layout? element? frame? to? layer?
 layout.guides layout? x? y? clear?
 layout.import path? text?
@@ -328,7 +330,7 @@ layout.remove name? layout?
 layout.removeElement layout? element
 layout.rename name? layout? newName
 layout.save layout? path
-layout.series layout? layer nameField? frame? margin? off?
+layout.series layout? layer nameField? frame? margin? themeField? off?
 layout.seriesPage layout? page
 layout.seriesRefresh layout?
 layout.update layout? element x? y? w? h? name? visible? locked? text? size? color? bold? italic? align? letterSpacing? rotation? anchor? wrap? halo? haloColor? haloWidth? valign? lineSpacing? case? font? fallback? title? subtitle? allClasses? hideOther? showNoData? exclude? layerOrder? columnBreaks? labels? classLabels? hiddenClasses? classDetails? headings? patches? oneRow? columns? textSize? showLayerNames? patchWidth? patchHeight? patchShape? wrapWidth? titleBold? titleColor? layerNameBold? layerNameColor? labelBold? labelColor? titleSizeFactor? layerNameSizeFactor? labelSizeFactor? sizes? showCounts? orientation? ticks? tickSide? reverse? xTitle? yTitle? xClasses? yClasses? shares? style? fill? outline? radius? clip? width? dash? dir? head? angle? length? units? divisions? subdivisions? divisionsBeforeZero? labelPosition? unitLabel? unitLabelPosition? divisionValue? fit? map? scale? center? bearing? pitch? grid? extentIndicator? extentNumbers? mapGraticule? shape? points? border? section? layer? field? label? group? statistic? order? bars? other? stack? values? decimals? barColor? classes? labelAlign? mirror? max? band? side? gap? thickness? unit? lineColor? lineWidth? min? guides? barOutline? hideLabels? form? percent? field2? endColors? endNames? rows? fields? header? sort? descending? selectedOnly? inFrameOnly? image? svg? path? background? shadow?
@@ -637,6 +639,10 @@ task.remove task
 task.removeStep task? step
 task.run task? step?
 task.save task? path
+theme.apply name map?
+theme.remove name map?
+theme.save name map?
+theme.set name layers map?
 time.bind layer? field? start? end? unit? interval? show?
 time.export path width? height? speed? from? to?
 time.fields layer?

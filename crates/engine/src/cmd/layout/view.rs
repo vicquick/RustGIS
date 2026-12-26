@@ -13,6 +13,8 @@ use crate::undo_memory::ReadRows;
 /// layers goes back to the session with [`Session::land_noted`].
 pub struct PageMaps {
     maps: Vec<Map>,
+    /// The project's styles, which the themes its frames show name; none when no theme names one.
+    styles: Vec<crate::project::StyleItem>,
     /// The project and revision copied ([`Session::opened`] and [`Session::revision`]): every
     /// command, undo and redo moves them, and a copy made before gives nothing back.
     made: (u64, u64),
@@ -25,6 +27,11 @@ impl PageMaps {
     /// [`Session::land_noted`].
     pub fn maps_mut(&mut self) -> &mut [Map] {
         &mut self.maps
+    }
+
+    /// The copy's maps and styles, for [`draw_view_page`] and [`super::with_themes`].
+    pub fn parts_mut(&mut self) -> (&mut Vec<Map>, &[crate::project::StyleItem]) {
+        (&mut self.maps, &self.styles)
     }
 
     /// Whether a layer's rows are read in place (a streamed vector source): drawing the copy
@@ -50,7 +57,9 @@ impl Session {
                 source.leave_unsaid();
             }
         }
-        PageMaps { maps, made: (self.opened, self.revision), _retained: retained }
+        let styled = maps.iter().flat_map(|m| &m.themes).flat_map(|t| &t.layers).any(|l| l.style.is_some());
+        let styles = if styled { self.project.styles.clone() } else { Vec::new() };
+        PageMaps { maps, styles, made: (self.opened, self.revision), _retained: retained }
     }
 
     /// Whether `copy` was made of the project as it is now: it can be drawn on again, and what
@@ -128,6 +137,8 @@ pub struct ViewPage {
     pub pictures: Option<Vec<rustgis_data::loss::Note>>,
     /// The profiles it doesn't draw, or draws from fewer samples than cells or with gaps.
     pub profiles: Vec<String>,
+    /// What its frames don't show of the map themes they ask for.
+    pub themes: Vec<String>,
 }
 
 /// A page that couldn't be drawn: why, and its texts, which are looked at all the same.
@@ -139,8 +150,23 @@ pub struct ViewFailed {
 
 /// Draws `layout`'s current page at `dpi` without waiting for tiles
 /// ([`rustgis_render::layout::render_preview`]), and works out what to say of it. With `pictures`,
-/// the pictures it draws as a grey box too, which can decode them.
-pub fn draw_view_page(layout: &Layout, maps: &mut [Map], dpi: f64, info: &PageInfo, pictures: bool) -> Result<ViewPage, ViewFailed> {
+/// the pictures it draws as a grey box too, which can decode them. Frames show their map themes,
+/// drawn with `styles`; `maps` has the maps it had afterwards ([`super::with_themes`]).
+pub fn draw_view_page(
+    layout: &Layout,
+    maps: &mut Vec<Map>,
+    styles: &[crate::project::StyleItem],
+    dpi: f64,
+    info: &PageInfo,
+    pictures: bool,
+) -> Result<ViewPage, ViewFailed> {
+    let mut notes = super::ThemeNotes::default();
+    let drawn = super::with_themes(layout, maps, styles, &mut notes, |layout, maps| draw_page(layout, maps, dpi, info, pictures));
+    drawn.map(|page| ViewPage { themes: notes.lines(), ..page })
+}
+
+/// [`draw_view_page`] of a layout whose frames show the maps named as they are.
+fn draw_page(layout: &Layout, maps: &mut [Map], dpi: f64, info: &PageInfo, pictures: bool) -> Result<ViewPage, ViewFailed> {
     let (drawn, shadows) = rustgis_render::shadows_said(|| rustgis_render::layout::render_preview(layout, maps, dpi, info));
     // A drawing stopped (#3253) has a page nobody wants: its texts' figures aren't counted.
     if rustgis_render::cancel::requested() {
@@ -169,6 +195,7 @@ pub fn draw_view_page(layout: &Layout, maps: &mut [Map], dpi: f64, info: &PageIn
         section_note,
         pictures,
         profiles,
+        themes: Vec::new(),
     })
 }
 
@@ -186,9 +213,9 @@ mod tests {
         let layout = Layout::new("Page", 100.0, 80.0);
         let flag = Arc::new(AtomicBool::new(false));
         let _frames = rustgis_render::cancel::install(flag.clone());
-        assert!(draw_view_page(&layout, &mut [], 96.0, &PageInfo::default(), false).is_ok());
+        assert!(draw_view_page(&layout, &mut Vec::new(), &[], 96.0, &PageInfo::default(), false).is_ok());
         flag.store(true, Ordering::Relaxed);
-        let failed = draw_view_page(&layout, &mut [], 96.0, &PageInfo::default(), false).err().expect("stopped");
+        let failed = draw_view_page(&layout, &mut Vec::new(), &[], 96.0, &PageInfo::default(), false).err().expect("stopped");
         assert_eq!(failed.error, rustgis_data::DataError::Cancelled.to_string());
         assert!(failed.text_losses.is_empty() && failed.text_note.is_none());
     }

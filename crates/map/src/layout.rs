@@ -585,6 +585,10 @@ pub struct MapSeries {
     /// The field naming each page (`{pageName}`); the row number when empty.
     #[serde(default)]
     pub name_field: String,
+    /// The index layer's field whose value on the page shown names the theme of the frame's map
+    /// the frame shows, before one the frame has itself ([`Layout::frame_themes`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_field: Option<String>,
     /// Space around each page's feature, as a fraction of its extent.
     #[serde(default = "margin")]
     pub margin: f64,
@@ -753,6 +757,10 @@ pub struct Layout {
     pub elements: Vec<Element>,
     #[serde(default)]
     pub series: Option<MapSeries>,
+    /// The themes ([`crate::theme::MapTheme`]) map frames show, by the frame's id: each frame is
+    /// drawn from a copy of its map with the theme it names, the map staying as it is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub frame_themes: BTreeMap<u32, String>,
     #[serde(default, skip_serializing_if = "Guides::is_empty")]
     pub guides: Guides,
     /// Numbers its surrounds print (graticule, scale bar and colorbar labels, `{scale}`) take a
@@ -839,6 +847,7 @@ impl Layout {
             height,
             elements: Vec::new(),
             series: None,
+            frame_themes: BTreeMap::new(),
             guides: Guides::default(),
             decimal_comma: false,
             day_first_date: false,
@@ -944,6 +953,7 @@ impl Layout {
     pub fn remove(&mut self, id: u32) -> bool {
         let before = self.elements.len();
         self.elements.retain(|e| e.id != id && e.kind.frame() != Some(id));
+        self.frame_themes.remove(&id);
         for e in &mut self.elements {
             // An anchor to the frame goes; the element keeps the place its box was set at.
             if e.anchor.is_some_and(|a| a.frame == id) {
@@ -1465,7 +1475,12 @@ impl Layout {
             }
         }
         let series_adjusted = !series_removed && self.series != page.3;
-        let page_adjusted = series_adjusted || translucent || (self.width, self.height, &self.guides) != (page.0, page.1, &page.2);
+        // A theme belongs to a map frame the layout has.
+        let themes = self.frame_themes.len();
+        self.frame_themes.retain(|id, _| frames.contains(id));
+        let themes_adjusted = self.frame_themes.len() != themes;
+        let page_adjusted =
+            series_adjusted || themes_adjusted || translucent || (self.width, self.height, &self.guides) != (page.0, page.1, &page.2);
         LayoutRepairs {
             elements_adjusted: adjusted,
             elements_cut: cut_count,
@@ -1497,7 +1512,8 @@ pub struct LayoutRepairs {
     pub elements_removed: usize,
     /// Of those removed, the elements beyond the 500.
     pub elements_over_limit: usize,
-    /// Whether the page size, guides, page colour or map series margin changed (0 or 1).
+    /// Whether the page size, guides, page colour or map series margin changed, or a theme was
+    /// given to a map frame the layout doesn't have (0 or 1).
     pub page_adjusted: usize,
     /// Whether the map series was removed, its map frame missing (0 or 1).
     pub series_removed: usize,

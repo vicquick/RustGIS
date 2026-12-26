@@ -188,6 +188,8 @@ pub struct LayoutView {
     text_warning: Option<String>,
     /// The last notice of the section lines the page's frames don't draw.
     section_warning: Option<String>,
+    /// What the page's frames didn't show of their map themes, as last said.
+    theme_warning: Vec<String>,
     /// The last notice of the pictures the page draws as a grey box.
     picture_warning: Option<String>,
     /// Why the page couldn't be drawn, as last said; none once it is drawn.
@@ -300,6 +302,7 @@ pub(crate) fn follow_project(app: &mut RustGisApp) {
         app.layout.viewed = None;
         app.layout.text_warning = None;
         app.layout.section_warning = None;
+        app.layout.theme_warning.clear();
         app.layout.picture_warning = None;
         app.layout.pictures_checked = None;
         app.layout.profile_warning.clear();
@@ -381,8 +384,22 @@ fn pan_map_exists(app: &RustGisApp, layout: &Layout, id: u32) -> bool {
 
 /// A map frame's map for a pan's preview, at `size` ([`pan_size`]). It doesn't wait for tiles still
 /// on their way, as it's drawn while the pointer moves. Drawn on `maps`: the thread's copy, or
-/// the session's where there is no thread ([`worker::start_pan`]).
+/// the session's where there is no thread ([`worker::start_pan`]). In the frame's map theme, drawn
+/// with `styles`; the page says what it leaves out.
 fn pan_pixmap(
+    layout: &Layout,
+    maps: &mut Vec<rustgis_engine::map::Map>,
+    styles: &[rustgis_engine::project::StyleItem],
+    id: u32,
+    size: (f64, f64, f64),
+) -> Option<rustgis_engine::render::Pixmap> {
+    rustgis_engine::cmd::layout::with_themes(layout, maps, styles, &mut Default::default(), |layout, maps| {
+        frame_pixmap(layout, maps, id, size)
+    })
+}
+
+/// [`pan_pixmap`] of the map the frame names, as it is.
+fn frame_pixmap(
     layout: &Layout,
     maps: &mut [rustgis_engine::map::Map],
     id: u32,
@@ -425,6 +442,7 @@ impl LayoutView {
         }
         self.text_warning = None;
         self.section_warning = None;
+        self.theme_warning.clear();
         self.picture_warning = None;
         self.pictures_checked = None;
         self.profile_warning.clear();
@@ -590,6 +608,14 @@ fn show_page(
         }
         app.layout.profile_warning = drawn.profiles;
     }
+    if drawn.themes != app.layout.theme_warning {
+        for note in drawn.themes.iter().filter(|n| !app.layout.theme_warning.contains(n)) {
+            if app.session.notices.last().is_none_or(|last| last.text != *note) {
+                app.session.warn(note.clone());
+            }
+        }
+        app.layout.theme_warning = drawn.themes;
+    }
     // Tiles aren't waited for, so they don't hold the window (#3253): a frame drawn short of them
     // or of cast shadows is drawn again as they land, and one short of legend pictures once they
     // all have. Natively the streamed layers' reads are still waited for. Waiting for the frames
@@ -701,7 +727,8 @@ pub fn show(app: &mut RustGisApp, ui: &mut Ui) {
         // The thread wakes the interface when it is done; without one it is drawn here.
         if !worker::start(app, ui.ctx(), &layout, key, dpi, &info, pictures) {
             let started = web_time::Instant::now();
-            match rustgis_engine::cmd::layout::draw_view_page(&layout, &mut app.session.project.maps, dpi, &info, pictures) {
+            let project = &mut app.session.project;
+            match rustgis_engine::cmd::layout::draw_view_page(&layout, &mut project.maps, &project.styles, dpi, &info, pictures) {
                 Ok(drawn) => show_page(app, ui.ctx(), li, key, landed, started, drawn),
                 Err(failed) => page_failed(app, ui.ctx(), (layout.instance_id(), &layout.name), key, landed, started.elapsed(), failed),
             }
@@ -720,7 +747,8 @@ pub fn show(app: &mut RustGisApp, ui: &mut Ui) {
                 if worker::start_pan(app, &ctx, &layout, id, size) {
                     return None;
                 }
-                pan_pixmap(&layout, &mut app.session.project.maps, id, size).map(|pm| pan_texture(&ctx, &pm))
+                let project = &mut app.session.project;
+                pan_pixmap(&layout, &mut project.maps, &project.styles, id, size).map(|pm| pan_texture(&ctx, &pm))
             });
             app.layout.pan_preview = Some((id, map));
         }

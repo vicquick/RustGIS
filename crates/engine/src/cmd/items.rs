@@ -145,8 +145,8 @@ pub fn commands() -> Vec<C> {
             let id = s.layer_id(p)?;
             {
                 let l = s.map().layer(id).ok_or("no such layer")?;
-                if st.geometry != l.geometry_type() {
-                    return Err(format!("{name} is a {} style; {} is a {} layer", st.geometry.label(), l.name, l.geometry_type().label()));
+                if let Some(why) = style_misfit(name, &st, l) {
+                    return Err(why);
                 }
                 if measured.is_some()
                     && super::design::has_area_display_with(l, &st.renderer, &st.labels, &l.symbol_by)
@@ -156,13 +156,7 @@ pub fn commands() -> Vec<C> {
                 }
             }
             let l = s.map_mut().layer_mut(id).ok_or("no such layer")?;
-            l.renderer = st.renderer;
-            // The style's fills are drawn, as with a new symbology (#1301).
-            let no_fill_dropped = super::layer::end_no_fill_for_new_renderer(l);
-            // Saved moves name features by id: the style's belong to the layer it was made from,
-            // so this layer keeps its own, in the class of the same name (Default in Default).
-            let put = put_labels(l, st.labels, false);
-            l.transparency = st.transparency;
+            let (no_fill_dropped, put) = put_style(l, st);
             let area_notice = super::design::display_area_message(l);
             super::layer::notify_no_fill_dropped(s, no_fill_dropped);
             if let Some(notice) = area_notice { s.notify(notice,false); }
@@ -936,6 +930,25 @@ pub(super) struct LabelsPut {
     priorities: usize,
 }
 
+/// Why the style `st`, asked for as `name`, can't be put on `l`: it draws another kind of geometry.
+pub(super) fn style_misfit(name: &str, st: &StyleItem, l: &Layer) -> Option<String> {
+    (st.geometry != l.geometry_type())
+        .then(|| format!("{name} is a {} style; {} is a {} layer", st.geometry.label(), l.name, l.geometry_type().label()))
+}
+
+/// Draws `l` with the style `st`, one [`style_misfit`] doesn't refuse, as `style.apply` does.
+/// Returns what to say of it: the fills No Fill hid that are dropped, and what became of the labels.
+pub(super) fn put_style(l: &mut Layer, st: StyleItem) -> (Option<String>, LabelsPut) {
+    l.renderer = st.renderer;
+    // The style's fills are drawn, as with a new symbology (#1301).
+    let no_fill_dropped = super::layer::end_no_fill_for_new_renderer(l);
+    // Saved moves name features by id: the style's belong to the layer it was made from,
+    // so this layer keeps its own, in the class of the same name (Default in Default).
+    let put = put_labels(l, st.labels, false);
+    l.transparency = st.transparency;
+    (no_fill_dropped, put)
+}
+
 /// Gives `l` the labels `labels` (a style's, or a copied layer's), keeping its own saved moves, which name
 /// its own features, in the class of the same name (Default in Default). Unless `as_given` (a
 /// pasted symbology, whose fields were checked against the layer), the label field stays if the
@@ -1047,6 +1060,23 @@ impl LabelsPut {
     pub(super) fn on_its_own_layer(mut self) -> LabelsPut {
         self.foreign = 0;
         self
+    }
+
+    /// Put on a copy a page is drawn from: the map keeps its label lock, and the moves left out
+    /// were said when the style was put on a layer of the project.
+    pub(super) fn off_the_map(mut self) -> LabelsPut {
+        self.relock = false;
+        self.on_its_own_layer()
+    }
+
+    /// Whether the map's label lock no longer holds, for a caller that frees it itself.
+    pub(super) fn take_relock(&mut self) -> bool {
+        std::mem::take(&mut self.relock)
+    }
+
+    /// The label classes that label another field than the one they named.
+    pub(super) fn repointed(&self) -> &[(String, String, String)] {
+        &self.repointed
     }
 
     /// Adds what putting labels on another layer left to say, to be said once for all. The moves

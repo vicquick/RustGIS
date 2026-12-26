@@ -76,10 +76,22 @@ pub(in crate::cmd::layout) fn series(s: &mut Session, p: &Value) -> CmdResult {
             .ok_or_else(|| format!("no field '{fl}'"))?,
         None => layer.labels.default.field.clone(),
     };
+    let theme_field = match p.get("themeField") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(fl)) => Some(
+            layer
+                .dataset
+                .field_index(fl)
+                .and_then(|i| layer.dataset.fields.get(i))
+                .map(|f| f.name.clone())
+                .ok_or_else(|| format!("no field '{fl}'"))?,
+        ),
+        Some(_) => return Err("themeField is a field's name".into()),
+    };
     let layer = crate::cmd::own_name(m, layer)?.to_string();
     let margin = f(p, "margin").unwrap_or(0.1).clamp(0.0, 5.0);
     if let Some(l) = s.project.layouts.get_mut(li) {
-        l.series = Some(MapSeries { frame, layer, name_field, margin, page: 0 });
+        l.series = Some(MapSeries { frame, layer, name_field, theme_field, margin, page: 0 });
     }
     series_page(s, &json!({"layout": li, "page": 0}))
 }

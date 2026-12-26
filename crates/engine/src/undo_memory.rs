@@ -349,6 +349,14 @@ fn shallow_buffer_bytes(project: &Project) -> usize {
         for group in &map.groups {
             add(vec_bytes(&group.children));
         }
+        add(vec_bytes(&map.themes));
+        for theme in &map.themes {
+            add(block(theme.name.capacity()));
+            add(vec_bytes(&theme.layers));
+            for style in theme.layers.iter().filter_map(|l| l.style.as_ref()) {
+                add(block(style.capacity()));
+            }
+        }
         for group in &map.service_groups {
             add(vec_bytes(&group.children));
         }
@@ -378,6 +386,10 @@ fn shallow_buffer_bytes(project: &Project) -> usize {
         add(vec_bytes(&layout.elements));
         add(vec_bytes(&layout.guides.x));
         add(vec_bytes(&layout.guides.y));
+        for theme in layout.frame_themes.values() {
+            add(block(size_of::<(u32, String)>()));
+            add(block(theme.capacity()));
+        }
     }
     for element in project.layouts.iter().flat_map(|layout| &layout.elements) {
         if let ElementKind::Picture { image: payload, .. } | ElementKind::Text { text: payload, .. } = &element.kind {
