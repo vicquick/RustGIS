@@ -31,7 +31,8 @@ and its limits are listed in `user-guide/data-formats.md`.
 - **Databases:** `layer.addDatabase` `{"database": D, "password"?: P}` adds the tables with
   geometry of a PostgreSQL/PostGIS connection (`postgres:host=… dbname=…`), a MySQL or MariaDB
   address (`mysql://user@host:3306/database`) or a `.duckdb` file; `info.databaseTables` lists
-  them first. Desktop only.
+  them first. Desktop only. For a PostGIS view, name it with `"layer"` and give `"key"`, a column of
+  whole numbers that tells its rows apart, so its features keep their ids between reads.
   A SQL Server enterprise geodatabase (a `.sde` file, read with `connection.readSde`) is read-only, with its
   own rules for naming a feature class: `read_doc` `{"page": "user-guide/data.md", "section": "Enterprise geodatabases (SDE)"}`.
 - **Catalogs:** STAC, Overture Maps, Source Cooperative, OpenStreetMap and open-data portals are

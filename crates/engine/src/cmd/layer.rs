@@ -60,7 +60,7 @@ pub fn commands() -> Vec<C> {
         C::new("layer.addDatabase", "Add Data From Database", "Home › Add › Add Data", add_database).roles(&[]).effects(crate::policy::Effects::NONE.with(crate::policy::Effect::Network).with(crate::policy::Effect::Files))
             .read_ahead("Add Data From Database", true, add_database_ahead)
             .params(
-            r#"{"database": "postgres:host=… dbname=… user=… (or a postgresql:// address; PostGIS tables are read live), a mysql://user@host:port/database address (MySQL or MariaDB, read live; mariadb:// too), an mssql://user@host:1433/database address (SQL Server or Azure SQL, read live; ?encrypt=strict|false, ?trust-server-certificate=true for a self-signed certificate, ?instance=NAME; on Windows DOMAIN\\user or no user signs in with Windows), or a .duckdb file", "password"?: "kept for this session only, never saved", "layer"?: "a table, as table or schema.table (table:column for one of several geometry columns; default: every table with a geometry column). On a SQL Server enterprise geodatabase, a feature class by name, alias-less short name, schema.table or Pro's db.schema.table, and a registered non-spatial table becomes a standalone table; without layer every class is added and registered tables are not", "crs"?: "EPSG:… of a geometry that doesn't say", "name"?: string, "stream"?: bool}"#,
+            r#"{"database": "postgres:host=… dbname=… user=… (or a postgresql:// address; PostGIS tables are read live), a mysql://user@host:port/database address (MySQL or MariaDB, read live; mariadb:// too), an mssql://user@host:1433/database address (SQL Server or Azure SQL, read live; ?encrypt=strict|false, ?trust-server-certificate=true for a self-signed certificate, ?instance=NAME; on Windows DOMAIN\\user or no user signs in with Windows), or a .duckdb file", "password"?: "kept for this session only, never saved", "layer"?: "a table, as table or schema.table (table:column for one of several geometry columns; default: every table with a geometry column). On a SQL Server enterprise geodatabase, a feature class by name, alias-less short name, schema.table or Pro's db.schema.table, and a registered non-spatial table becomes a standalone table; without layer every class is added and registered tables are not", "crs"?: "EPSG:… of a geometry that doesn't say", "key"?: "a column of whole numbers that tells the rows apart, for a PostGIS view or partitioned table named by layer: it has no primary key, and without one its features' ids and drawing order can change between reads; saved with the layer", "name"?: string, "stream"?: bool}"#,
         ),
         C::new("info.databaseTables", "List Database Tables", "Home › Add › Add Data › Database", database_tables).roles(&[]).effects(crate::policy::Effects::NONE.with(crate::policy::Effect::Network).with(crate::policy::Effect::Files))
             .view()
@@ -4049,7 +4049,7 @@ pub(crate) fn add_data_file(s: &mut Session, p: &Value) -> CmdResult {
         if let Some(converted) = super::reads::take::<PreparedFile>(s, &duckdb_data_key(path, p)) {
             return land_file_tables(s, p, &db, converted?);
         }
-        return add_tables(s, p, &db);
+        return add_file_tables(s, p, &db);
     }
     // A spreadsheet: one sheet ("layer"), read like delimited text.
     if rustgis_data::sheets::is_sheet_name(path) {
@@ -8197,6 +8197,9 @@ fn add_database(s: &mut Session, p: &Value) -> CmdResult {
         if !matches!(db, rustgis_data::source::duckdb::Database::File(_)) {
             ps(p, "crs").map(super::count_typed_crs).transpose()?;
         }
+        if live_key(p)?.is_some() && !matches!(db, rustgis_data::source::duckdb::Database::Postgres(_)) {
+            return Err(format!("{}: {KEY_POSTGIS_ONLY}", db.short()));
+        }
         // Probed on a thread of its own by the desktop app ([`add_database_ahead`]).
         // A read placed for this add is a server's probe or a DuckDB file's conversion, by its kind.
         if matches!(db, rustgis_data::source::duckdb::Database::File(_)) {
@@ -8457,7 +8460,7 @@ fn database_key(p: &Value) -> String {
     let address = ps(p, "database");
     let keyed = SALT.get_or_init(std::collections::hash_map::RandomState::new).hash_one(address);
     let shown = address.map(crate::sources::redact);
-    format!("database:{}:{keyed:016x}", json!([shown, ps(p, "layer"), ps(p, "crs")]))
+    format!("database:{}:{keyed:016x}", json!([shown, ps(p, "layer"), ps(p, "crs"), ps(p, "key")]))
 }
 
 /// Whether the app runs `layer.addDatabase` with `p` on its read queue: a database on a server is
@@ -8504,6 +8507,8 @@ fn add_database_ahead(s: &mut Session, p: &Value, _: super::reads::ReadContext) 
     let password = ps(p, "password").filter(|pw| !pw.is_empty()).map(str::to_string).or(inline);
     let wanted = ps(p, "layer").map(str::trim).filter(|l| !l.is_empty()).map(str::to_string);
     let crs = ps(p, "crs").map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
+    // A key that can't be taken is the command's to say, where it runs.
+    let Ok(key) = live_key(p) else { return Ok(super::reads::Preparation::default()) };
     let live_postgis = s.live_postgis.clone();
     let stream = p.get("stream").cloned();
     let work = super::reads::ahead("Add Data From Database", database_key(p), move || -> PreparedDatabase {
@@ -8511,7 +8516,7 @@ fn add_database_ahead(s: &mut Session, p: &Value, _: super::reads::ReadContext) 
         let live = LiveDb::connect_given(&db, password.as_deref())
             .ok_or_else(|| format!("{label}: not a database read live"))?
             .map_err(|e| e.with_context(&label))?;
-        prepare_live(&db, live, wanted.as_deref(), crs.as_deref(), stream.as_ref(), &live_postgis)
+        prepare_live(&db, live, wanted.as_deref(), crs.as_deref(), key.as_deref(), stream.as_ref(), &live_postgis)
     });
     Ok(Some(work.looked_through(look_for_missing_codes)).into())
 }
@@ -8528,6 +8533,13 @@ fn add_tables(s: &mut Session, p: &Value, db: &rustgis_data::source::duckdb::Dat
     if let Some(live) = LiveDb::connect(db) {
         return add_live(s, p, db, live);
     }
+    add_file_tables(s, p, db)
+}
+
+/// Adds a DuckDB file's tables that have a geometry column (or the one `layer` names), each
+/// converted once into GeoParquet in the cache.
+#[cfg(not(target_arch = "wasm32"))]
+fn add_file_tables(s: &mut Session, p: &Value, db: &rustgis_data::source::duckdb::Database) -> CmdResult {
     let crs = ps(p, "crs").map(str::trim).filter(|c| !c.is_empty());
     let converted = convert_file_tables(db, ps(p, "layer").map(str::trim).filter(|l| !l.is_empty()), crs, p.get("stream"))?;
     land_file_tables(s, p, db, converted)
@@ -8809,10 +8821,16 @@ impl LiveDb {
         t: &LiveTable,
         family: rustgis_data::source::Family,
         crs: Option<&str>,
+        key: Option<&str>,
     ) -> rustgis_data::Result<Box<dyn rustgis_data::source::FeatureSource>> {
         use rustgis_data::source::{mysql, postgis, sqlserver};
+        if key.is_some() && !matches!(self, LiveDb::Postgis(_)) {
+            return Err(rustgis_data::DataError::Format(KEY_POSTGIS_ONLY.into()));
+        }
         Ok(match (self, t) {
-            (LiveDb::Postgis(c), LiveTable::Postgis(t)) => Box::new(postgis::PostgisSource::open(c.clone(), t.clone(), Some(family), crs)?),
+            (LiveDb::Postgis(c), LiveTable::Postgis(t)) => {
+                Box::new(postgis::PostgisSource::open_keyed(c.clone(), t.clone(), Some(family), crs, key)?)
+            }
             (LiveDb::Mysql(c), LiveTable::Mysql(t)) => Box::new(mysql::MysqlSource::open(c.clone(), t.clone(), Some(family), crs)?),
             (LiveDb::Sqlserver(c), LiveTable::Sqlserver(t)) => {
                 Box::new(sqlserver::SqlServerSource::open(c.clone(), t.clone(), Some(family), crs)?)
@@ -9042,7 +9060,8 @@ fn named_fallback(
 fn add_live(s: &mut Session, p: &Value, db: &rustgis_data::source::duckdb::Database, live: rustgis_data::Result<LiveDb>) -> CmdResult {
     let given = |key: &str| ps(p, key).map(str::trim).filter(|v| !v.is_empty());
     let live = live.map_err(|e| e.with_context(db.short()))?;
-    let prepared = prepare_live(db, live, given("layer"), given("crs"), p.get("stream"), &s.live_postgis)?;
+    let key = live_key(p)?;
+    let prepared = prepare_live(db, live, given("layer"), given("crs"), key.as_deref(), p.get("stream"), &s.live_postgis)?;
     land_prepared(s, p, db, prepared)
 }
 
@@ -9077,6 +9096,7 @@ fn prepare_live(
     live: LiveDb,
     wanted: Option<&str>,
     crs: Option<&str>,
+    key: Option<&str>,
     stream: Option<&Value>,
     live_postgis: &std::sync::Arc<std::sync::Mutex<Vec<crate::LivePostgisLayer>>>,
 ) -> PreparedDatabase {
@@ -9131,12 +9151,13 @@ fn prepare_live(
             table: t.label(),
             family: None,
             crs: crs.map(str::to_string),
+            key: key.map(str::to_string),
         };
         listed.tables.iter().map(|t| crate::LivePostgisReservation::new(live_postgis.clone(), t.label(), origin(t), None)).collect()
     } else {
         Vec::new()
     };
-    let mut probed = probe_live(&live, std::mem::take(&mut listed.tables), crs).map_err(err)?;
+    let mut probed = probe_live(&live, std::mem::take(&mut listed.tables), crs, key).map_err(err)?;
     let held = read_rows(&mut probed, stream).map_err(err)?;
     Ok(Prepared::Layers { live, listed, probed, crs: CrsNotes::take(), _reservations, held })
 }
@@ -9240,7 +9261,7 @@ fn read_rows(probed: &mut [Probed], stream: Option<&Value>) -> rustgis_data::Res
 /// Probes `tables` on a few threads at once, in their order. Cancel stops it between tables; a
 /// probe already asked of the server runs until the server answers or its statement times out.
 #[cfg(not(target_arch = "wasm32"))]
-fn probe_live(live: &LiveDb, tables: Vec<LiveTable>, crs: Option<&str>) -> rustgis_data::Result<Vec<Probed>> {
+fn probe_live(live: &LiveDb, tables: Vec<LiveTable>, crs: Option<&str>, key: Option<&str>) -> rustgis_data::Result<Vec<Probed>> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let n = tables.len();
@@ -9248,7 +9269,7 @@ fn probe_live(live: &LiveDb, tables: Vec<LiveTable>, crs: Option<&str>) -> rustg
     let probe = |t: &LiveTable| {
         live.families(t).map(|mut families| {
             families.sort_by_key(|f| bottom_first(*f));
-            families.into_iter().map(|family| (family, live.open(t, family, crs).map(|source| LiveOpened { source, rows: None }))).collect()
+            families.into_iter().map(|family| (family, live.open(t, family, crs, key).map(|source| LiveOpened { source, rows: None }))).collect()
         })
     };
     let slots: Vec<Mutex<Option<Probed>>> = (0..n).map(|_| Mutex::new(None)).collect();
@@ -9313,6 +9334,21 @@ fn retained_empty_losses(notes: &rustgis_data::loss::Notes, name: &str) -> Vec<r
         .collect()
 }
 
+/// Why a database other than PostGIS takes no `key`.
+#[cfg(not(target_arch = "wasm32"))]
+const KEY_POSTGIS_ONLY: &str = "a \"key\" is taken for PostGIS views and tables only";
+
+/// The column `layer.addDatabase` is given to tell a view's rows apart (`key`), of the one table
+/// `layer` names.
+#[cfg(not(target_arch = "wasm32"))]
+fn live_key(p: &Value) -> Result<Option<String>, String> {
+    let key = ps(p, "key").map(str::trim).filter(|k| !k.is_empty());
+    if key.is_some() && ps(p, "layer").is_none_or(|l| l.trim().is_empty()) {
+        return Err("\"key\" names a column of one table: name the table with \"layer\"".into());
+    }
+    Ok(key.map(str::to_string))
+}
+
 /// Adds the probed tables of a live database as layers (see [`add_live`]).
 #[cfg(not(target_arch = "wasm32"))]
 fn land_live(
@@ -9328,6 +9364,7 @@ fn land_live(
     let label = db.short();
     let original = db.label();
     let crs = ps(p, "crs").map(str::trim).filter(|c| !c.is_empty());
+    let key = live_key(p)?;
     let Listed { said, total, skipped, .. } = listed;
     let single = probed.len() == 1;
     let empty_before = super::map_is_empty(s);
@@ -9387,7 +9424,7 @@ fn land_live(
             let (pg, my, ms);
             let origin = match live {
                 LiveDb::Postgis(_) => {
-                    pg = rustgis_map::source::PostgisOrigin { database, table, family, crs };
+                    pg = rustgis_map::source::PostgisOrigin { database, table, family, crs, key: key.clone() };
                     Origin::Postgis(&pg)
                 }
                 LiveDb::Mysql(_) => {

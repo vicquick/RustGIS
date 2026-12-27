@@ -636,7 +636,14 @@ geometry doesn't say its coordinate system. A column of mixed geometry types bec
 type, points on top, and empty tables (such as the TIGER geocoder's) are left out. Features keep
 their ids between views: the table's integer primary key, else the row's place in the table (the
 rows of a view or a partitioned table without a key are numbered as read, so theirs can change
-between views).
+between views, and so can the order in which features that overlap are drawn). For such a view, give
+`"key"`, a column of whole numbers that tells its rows apart, together with `"layer"`: it then gives the
+ids as a primary key does, and the project keeps it. A column that isn't of whole numbers, is empty in
+some rows or repeats a value is refused, and so is any other column than a table's integer primary key:
+
+```sh
+rustgis-cli run --cmd 'layer.addDatabase={"database":"postgres:host=localhost dbname=gis user=postgres","layer":"public.open_parcels","key":"parcel_id"}'
+```
 
 A definition query ([expression](expressions.md)) on a layer read a view at a time is sent to the server with
 each view, for the part of it that means exactly the same there: comparisons of whole-number,

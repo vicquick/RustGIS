@@ -486,6 +486,10 @@ pub struct PostgisOrigin {
     /// The coordinate system given for a geometry that doesn't say.
     #[serde(default)]
     pub crs: Option<String>,
+    /// The column of whole numbers given to tell the rows apart, for a view or partitioned table,
+    /// which has no primary key of its own to give the features' ids.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// A PostGIS table a layer was loaded from whole to be edited: what saving its edits writes to
@@ -906,7 +910,7 @@ fn open_postgis(pg: &PostgisOrigin) -> rustgis_data::Result<Box<dyn FeatureSourc
         // A source let go while it connected stops here, before reading its table.
         rustgis_data::progress::check()?;
         let table = postgis::find_table(&conn, &pg.table)?;
-        Ok(Box::new(postgis::PostgisSource::open(conn, table, pg.family, pg.crs.as_deref())?))
+        Ok(Box::new(postgis::PostgisSource::open_keyed(conn, table, pg.family, pg.crs.as_deref(), pg.key.as_deref())?))
     }
 }
 
@@ -6203,10 +6207,28 @@ mod tests {
         assert!(source.cached_thinning("mercator", 0, || panic!("new handle's decision must be cached")).unwrap());
     }
 
+    /// The key given for a view's rows is saved with the layer; an origin without one is written as
+    /// before, and one saved before there were keys reads as without.
+    #[test]
+    fn a_postgis_origin_keeps_its_key() {
+        let mut origin: super::PostgisOrigin = serde_json::from_str(r#"{"database": "postgres:dbname=g", "table": "v"}"#).unwrap();
+        assert_eq!(origin.key, None);
+        assert!(!serde_json::to_string(&origin).unwrap().contains("key"));
+        origin.key = Some("id".into());
+        let saved = serde_json::to_string(&origin).unwrap();
+        assert_eq!(serde_json::from_str::<super::PostgisOrigin>(&saved).unwrap(), origin);
+    }
+
     #[test]
     fn postgis_edits_keep_their_row_versions() {
         let edit = super::PostgisEdit {
-            origin: super::PostgisOrigin { database: "postgres:host=h dbname=g".into(), table: "roads".into(), family: None, crs: None },
+            origin: super::PostgisOrigin {
+                database: "postgres:host=h dbname=g".into(),
+                table: "roads".into(),
+                family: None,
+                crs: None,
+                key: None,
+            },
             key: "gid".into(),
             srid: 3857,
             writable: true,
@@ -6293,7 +6315,7 @@ mod tests {
             |id: u64, name: &str| Feature::new(id, Some(Geometry::Point(Coord { x: id as f64, y: 1.0 })), vec![Value::Text(name.into())]);
         let loaded = [row(1, "a"), row(2, "b"), row(3, "c")];
         let edit = super::PostgisEdit {
-            origin: super::PostgisOrigin { database: "postgres:dbname=g".into(), table: "t".into(), family: None, crs: None },
+            origin: super::PostgisOrigin { database: "postgres:dbname=g".into(), table: "t".into(), family: None, crs: None, key: None },
             key: "id".into(),
             srid: 4326,
             writable: true,

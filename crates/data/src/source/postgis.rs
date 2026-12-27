@@ -1894,6 +1894,37 @@ fn field_cast(ty: &str) -> Option<(FieldType, &'static str)> {
     }
 }
 
+/// Whether a column of a PostgreSQL type can give the ids.
+fn whole_number(ty: &str) -> bool {
+    matches!(ty, "int2" | "int4" | "int8")
+}
+
+/// The key given for a table's rows ([`PostgisSource::open_keyed`]), checked against its columns
+/// (each with its type) and its integer primary key, which no other column takes the place of.
+fn checked_key<'a>(given: &'a str, primary: Option<&str>, columns: &[(String, String)], table: &Table) -> Result<&'a str> {
+    let refused = |why: String| Err(DataError::Format(format!("{}: {why}", table.label())));
+    let Some((_, ty)) = columns.iter().find(|(name, _)| name == given) else {
+        return refused(format!("the key \"{given}\" is not one of its columns"));
+    };
+    if let Some(primary) = primary.filter(|p| *p != given) {
+        return refused(format!("its primary key \"{primary}\" tells its rows apart, so \"{given}\" can't be its key"));
+    }
+    if !whole_number(ty) {
+        return refused(format!("the key \"{given}\" is of type {ty}; a key is a column of whole numbers (smallint, integer or bigint)"));
+    }
+    Ok(given)
+}
+
+/// Refuses a key that `missing` rows have no value of, or that `repeated` rows share with another.
+fn key_faults(key: &str, table: &Table, missing: i64, repeated: i64) -> Result<()> {
+    let why = match (missing, repeated) {
+        (..=0, ..=0) => return Ok(()),
+        (1.., _) => format!("{missing} row(s) have no value in it"),
+        _ => format!("{repeated} row(s) repeat another's value"),
+    };
+    Err(DataError::Format(format!("{}: the key \"{key}\" doesn't tell its rows apart: {why}", table.label())))
+}
+
 /// How a column of a PostgreSQL type read as `ft` is compared on the server: as the number or text
 /// it is read as. Integer and floating-point columns compare as they are (the server compares
 /// across their widths exactly), so an integer column's index serves; `numeric` and `oid` as their
@@ -1916,17 +1947,32 @@ impl PostgisSource {
     /// Opens a table's geometry column (`family`: the one family to read of a column of mixed
     /// types). `crs` (`EPSG:…`) is the coordinate system of a geometry that doesn't say its own.
     pub fn open(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>) -> Result<Self> {
-        Self::open_with(conn, table, family, crs, true)
+        Self::open_with(conn, table, family, crs, true, None)
+    }
+
+    /// [`Self::open`], with the ids taken from the column `key` names, as a primary key gives them:
+    /// for a view or a partitioned table, whose rows the server gives no lasting number. Refused
+    /// unless it is a column of whole numbers that tells the rows apart, and, for a table with an
+    /// integer primary key, that key.
+    pub fn open_keyed(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>, key: Option<&str>) -> Result<Self> {
+        Self::open_with(conn, table, family, crs, true, key)
     }
 
     /// Opens a table's geometry column for editing (`pg.addLayer`, `pg.discardEdits`, `pg.save`):
     /// skips the open-time other-SRID scan because [`Self::read_editable`] counts other-SRID rows
     /// under the layer's condition and [`Self::notes_beside_rows`] omits open-time SRID notes.
     pub fn open_for_editing(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>) -> Result<Self> {
-        Self::open_with(conn, table, family, crs, false)
+        Self::open_with(conn, table, family, crs, false, None)
     }
 
-    fn open_with(conn: Arc<Conn>, table: Table, family: Option<Family>, crs: Option<&str>, check_other_srid: bool) -> Result<Self> {
+    fn open_with(
+        conn: Arc<Conn>,
+        table: Table,
+        family: Option<Family>,
+        crs: Option<&str>,
+        check_other_srid: bool,
+        given_key: Option<&str>,
+    ) -> Result<Self> {
         // Probe and cache server identity while opening off the UI thread so reopened project and
         // layer-file PostGIS sources participate in the server-identity replace guard (#4975).
         let _ = conn.server_identity();
@@ -2001,7 +2047,7 @@ impl PostgisSource {
         let lonlat_wkb =
             if srid == 0 || srid == 4326 { wkb.clone() } else { format!("ST_AsBinary(ST_CurveToLine(ST_Transform({native}, 4326)))") };
 
-        // The columns: a single integer primary key gives the ids.
+        // The columns: a single integer primary key gives the ids, else the key given.
         let (cols, catalog) = columns(&conn, &table)?;
         let mut fields = Vec::new();
         let mut casts = Vec::new();
@@ -2009,6 +2055,7 @@ impl PostgisSource {
         let mut left_out = Vec::new();
         let mut raw = vec![format!("t.{}", ident(&table.column))];
         let mut pk = None;
+        let mut types = Vec::new();
         let mut relkind = String::new();
         let tag = internal_tag(&cols.iter().filter_map(|r| r.try_get::<_, String>(0).ok()).collect::<Vec<_>>());
         for r in &cols {
@@ -2019,9 +2066,10 @@ impl PostgisSource {
             };
             let utf8 = r.try_get::<_, bool>(4).unwrap_or(false);
             relkind = kind;
-            if is_pk && matches!(ty.as_str(), "int2" | "int4" | "int8") {
+            if is_pk && whole_number(&ty) {
                 pk = Some(name.clone());
             }
+            types.push((name.clone(), ty.clone()));
             if name == table.column {
                 continue;
             }
@@ -2037,22 +2085,26 @@ impl PostgisSource {
         notes.extend(super::columns_note(&left_out, super::NO_FIELD_FOR));
         // Ids stable between reads: the key, else the row's place in the table (`ctid`, which an
         // `UPDATE`, `VACUUM FULL` or `CLUSTER` changes); a view has neither, and a partitioned table's `ctid`s repeat across its partitions, so their
-        // rows are numbered as read.
-        let numbered = pk.is_none() && !matches!(relkind.as_str(), "r" | "m");
-        let id = match (&pk, relkind.as_str()) {
+        // rows are numbered as read, unless a key is given for them.
+        let given_key = given_key.map(|k| checked_key(k, pk.as_deref(), &types, &table)).transpose()?;
+        let id_column = pk.as_deref().or(given_key);
+        let numbered = id_column.is_none() && !matches!(relkind.as_str(), "r" | "m");
+        let id = match (id_column, relkind.as_str()) {
             (Some(k), _) => format!("{}::int8", ident(k)),
             (None, "r" | "m") => "(((ctid::text::point)[0])::int8 * 65536 + ((ctid::text::point)[1])::int8)".to_string(),
             _ => "(row_number() OVER ())::int8".to_string(),
         };
-        if pk.is_none() && !matches!(relkind.as_str(), "r" | "m") {
-            notes.push("a view or partitioned table without a single-column key: its features are numbered as read, so their ids can change from one read to the next");
-        } else if pk.is_none() {
+        if numbered {
+            notes.push("a view or partitioned table without a single-column key: its features are numbered as read, so their ids, and the order they are drawn in, can change from one read to the next (layer.addDatabase's \"key\" names a column of whole numbers that tells its rows apart)");
+        } else if id_column.is_none() {
             notes.push(
                 "no single-column integer key: features are numbered by their place in the table, which changes when rows are updated",
             );
         }
         let mut select = vec![id, wkb];
         select.extend(casts);
+        // A primary key is unique; another column is checked, below.
+        let unproven = given_key.filter(|_| pk.is_none()).map(str::to_string);
         let key = pk;
 
         let family = family.or(table.declared_family());
@@ -2095,6 +2147,9 @@ impl PostgisSource {
         src.probe(&catalog);
         if check_other_srid {
             src.check_other_srid(catalog.estimate);
+        }
+        if let Some(key) = unproven {
+            src.check_key_tells_apart(&key, catalog.estimate)?;
         }
         Ok(src)
     }
@@ -2501,6 +2556,34 @@ impl PostgisSource {
             w.push_str(&format!(" AND ST_Dimension({g}) IN ({dims})"));
         }
         w
+    }
+
+    /// Refuses a key given for the rows ([`Self::open_keyed`]) that some of them lack or share, as
+    /// two features would then have one id. Asked within the probe's time; a large table's, or one
+    /// the server can't answer for in time, is taken as given, saying so.
+    fn check_key_tells_apart(&mut self, key: &str, estimate: Option<f64>) -> Result<()> {
+        let unchecked =
+            |why: &str| format!("whether \"{key}\" tells every row apart wasn't checked ({why}); rows that share a value share an id");
+        if estimate.is_some_and(|n| n >= EXACT_COUNT_BELOW) {
+            self.info.notes.push(unchecked("a large table"));
+            return Ok(());
+        }
+        let sql = format!(
+            "SELECT count(*) - count(k), count(k) - count(DISTINCT k) FROM (SELECT {}::int8 AS k FROM {} WHERE {}) s",
+            ident(key),
+            self.table.sql_from(),
+            self.filter(false)
+        );
+        let row = self.conn.snapshot(Some(PROBE_TIMEOUT), |c| match c.query_typed_one(sql.as_str(), &[]) {
+            Err(e) if e.code() == Some(&postgres::error::SqlState::QUERY_CANCELED) => Ok(None),
+            r => r.map(Some),
+        })?;
+        let Some(row) = row else {
+            self.info.notes.push(unchecked(&format!("the server didn't answer within {PROBE_TIMEOUT} seconds")));
+            return Ok(());
+        };
+        let count = |i: usize| row.try_get::<_, i64>(i).map_err(err);
+        key_faults(key, &self.table, count(0)?, count(1)?)
     }
 
     /// Counts other-SRID rows within the same bound as the other opening probes. Large tables
@@ -3844,9 +3927,15 @@ impl PostgisSource {
     }
 }
 
-/// Puts the rows of a view in the order of their ids. The server gives them in whatever order its
+/// Puts the rows of a read in the order of their ids. The server gives them in whatever order its
 /// plan finds them, which varies between runs, and features that overlap would be drawn over each
 /// other now one way, now the other.
+///
+/// The same rows come in the same order on every read as far as their ids last: those of a primary
+/// key or of a key given for a view ([`PostgisSource::open_keyed`]) do, and a table's row places do
+/// until its rows are rewritten. A view or partitioned table without a key is numbered in the order
+/// the rows arrive, so this can't settle its order, which the note it opens with says. Nor does it
+/// settle which rows a sample of a crowded view takes: those are picked as they arrive.
 fn in_row_order(features: &mut [Feature]) {
     features.sort_by_key(|f| f.id);
 }
@@ -4234,11 +4323,41 @@ mod tests {
     }
 
     #[test]
-    fn a_views_rows_are_put_in_the_order_of_their_ids() {
+    fn a_reads_rows_are_put_in_the_order_of_their_ids() {
         let row = |id| Feature { id, geometry: None, attrs: Vec::new(), zm: None };
         let mut rows = vec![row(9), row(3), row(7)];
         in_row_order(&mut rows);
         assert_eq!(rows.iter().map(|f| f.id).collect::<Vec<_>>(), [3, 7, 9]);
+    }
+
+    /// A key given for a view's rows is one of its columns, of whole numbers, and never another
+    /// column than the primary key.
+    #[test]
+    fn a_given_key_is_an_integer_column_and_not_beside_a_primary_key() {
+        let table = source("POINT").table;
+        let columns = [("id", "int4"), ("Big", "int8"), ("small", "int2"), ("name", "text"), ("size", "numeric"), ("geom", "geometry")]
+            .map(|(name, ty)| (name.to_string(), ty.to_string()));
+        for key in ["id", "Big", "small"] {
+            assert_eq!(checked_key(key, None, &columns, &table).unwrap(), key);
+        }
+        assert_eq!(checked_key("id", Some("id"), &columns, &table).unwrap(), "id");
+        let refused = |key, primary| checked_key(key, primary, &columns, &table).unwrap_err().to_string();
+        assert!(refused("Big", Some("id")).contains("its primary key \"id\""));
+        for (key, ty) in [("name", "text"), ("size", "numeric"), ("geom", "geometry")] {
+            assert!(refused(key, None).contains(&format!("is of type {ty}")));
+        }
+        for key in ["gone", "big", ""] {
+            assert!(refused(key, None).contains("not one of its columns"));
+        }
+    }
+
+    /// A key some rows lack, or share, is refused with how many.
+    #[test]
+    fn a_given_key_tells_every_row_apart() {
+        let table = source("POINT").table;
+        assert!(key_faults("id", &table, 0, 0).is_ok());
+        assert!(key_faults("id", &table, 2, 0).unwrap_err().to_string().contains("2 row(s) have no value"));
+        assert!(key_faults("id", &table, 0, 3).unwrap_err().to_string().contains("3 row(s) repeat"));
     }
 
     /// A read given its box in the table's own system narrows the query by it, not by its

@@ -598,6 +598,7 @@ mod tests {
             table: "approved".into(),
             family: None,
             crs: None,
+            key: None,
         });
         p.map_mut().layer_mut(id).unwrap().source = Some(source);
         let mut s = Session::new(p);

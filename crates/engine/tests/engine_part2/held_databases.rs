@@ -1509,3 +1509,90 @@ fn postgis_export_layer_filters_and_guards_mid_flight_loads_live() {
     assert!(err.contains("LoadedMidFlight") && err.contains(&table), "{err}");
     assert_eq!(live.count(&table), 2, "concurrently loaded table must remain untouched");
 }
+
+/// A view gives its rows in an order of its own on every read. Added with a `key`, its features
+/// have that column's values as their ids and come in the same order on each read, also in a
+/// project saved and opened again; without one they are numbered as they arrive, and it says so. A
+/// key is one whole-number column that tells the rows of one PostGIS table apart, and never another
+/// than its primary key.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "needs a live PostGIS database with table creation rights in RUSTGIS_TEST_POSTGIS"]
+fn postgis_view_key_gives_its_ids_live() {
+    use rustgis_data::source::Request;
+    let Some(mut live) = ExportDb::open(&["keyed_points", "keyed_parts"]) else { return };
+    let [points, parts] = [0, 1].map(|i| format!("public.{}", live.tables[i]));
+    let view = format!("{points}_view");
+    // Whole numbers that tell the rows apart (`id`), some missing (`gap`), some repeated (`twin`).
+    let rows = "SELECT i * 7, i * 7, 'p' || i, NULLIF(i, 3), i / 2, ST_SetSRID(ST_MakePoint(i, i), 4326) FROM generate_series(1, 50) i";
+    live.db
+        .batch_execute(&format!(
+            "CREATE TABLE {points} (id int PRIMARY KEY, same int, name text, gap int, twin int, geom geometry(Point, 4326));
+             INSERT INTO {points} {rows};
+             CREATE VIEW {view} AS SELECT * FROM {points} ORDER BY random();
+             CREATE TABLE {parts} (id bigint, same int, name text, gap int, twin int, geom geometry(Point, 4326)) PARTITION BY RANGE (id);
+             CREATE TABLE {parts}_low PARTITION OF {parts} FOR VALUES FROM (MINVALUE) TO (100);
+             CREATE TABLE {parts}_high PARTITION OF {parts} FOR VALUES FROM (100) TO (MAXVALUE);
+             INSERT INTO {parts} {rows};"
+        ))
+        .unwrap();
+    // Each read's features in their order: the id, and the table's own id of the row.
+    let read = |s: &Session, name: &str| -> Vec<(u64, u64)> {
+        let source = s.map().layer_by_name(name).unwrap().source.as_ref().unwrap();
+        assert!(source.is_open(), "{:?}", source.error);
+        let source = source.source_handle().unwrap();
+        let id = source.info().fields.iter().position(|f| f.name == "id").unwrap();
+        let batch = source.read(&Request { extent: None, limit: 1000, own: None }).unwrap();
+        assert!(batch.complete);
+        batch.features.iter().map(|f| (f.id, f.attrs[id].as_f64().unwrap() as u64)).collect()
+    };
+    let says_numbered = |s: &Session, name: &str| {
+        let source = s.map().layer_by_name(name).unwrap().source.as_ref().unwrap().source_handle().unwrap();
+        source.info().notes.iter().any(|n| n.text.contains("numbered as read"))
+    };
+    let keyed: Vec<(u64, u64)> = (1..=50).map(|i| (i * 7, i * 7)).collect();
+    let mut s = live.session();
+    s.run("layer.addDatabase", &json!({"database": live.url, "layer": view, "stream": true, "name": "Unkeyed"})).unwrap();
+    assert_ne!(read(&s, "Unkeyed"), read(&s, "Unkeyed"), "the view's order varies, so ids by arrival do");
+    assert!(says_numbered(&s, "Unkeyed"));
+    for (table, name) in [(&view, "Keyed"), (&parts, "Parts")] {
+        s.run("layer.addDatabase", &json!({"database": live.url, "layer": table, "key": "id", "stream": true, "name": name})).unwrap();
+        assert_eq!(read(&s, name), keyed, "{name}");
+        assert_eq!(read(&s, name), keyed, "{name}");
+        assert!(!says_numbered(&s, name), "{name}");
+        let origin = s.map().layer_by_name(name).unwrap().source.as_ref().unwrap().postgis.clone().unwrap();
+        assert_eq!(origin.key.as_deref(), Some("id"));
+    }
+    // The table's own primary key may be named.
+    s.run("layer.addDatabase", &json!({"database": live.url, "layer": points, "key": "id", "stream": true, "name": "Table"})).unwrap();
+    assert_eq!(read(&s, "Table"), keyed);
+    // Loaded whole, the features have the key's ids too.
+    s.run("layer.addDatabase", &json!({"database": live.url, "layer": view, "key": "id", "stream": false, "name": "Whole"})).unwrap();
+    let mut whole: Vec<u64> = s.map().layer_by_name("Whole").unwrap().dataset.features.iter().map(|f| f.id).collect();
+    whole.sort_unstable();
+    assert_eq!(whole, keyed.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+
+    let text = serde_json::to_string(&s.project).unwrap();
+    let mut t = crate::common::new_session(Project::default());
+    t.run("pg.connect", &json!({"connection": live.url})).unwrap();
+    t.run("project.openText", &json!({"text": text})).unwrap();
+    assert_eq!(read(&t, "Keyed"), keyed);
+    assert_eq!(read(&t, "Parts"), keyed);
+
+    let before = s.map().layers.len();
+    for (params, says) in [
+        (json!({"layer": view, "key": "name"}), "is of type text"),
+        (json!({"layer": view, "key": "gone"}), "not one of its columns"),
+        (json!({"layer": view, "key": "gap"}), "1 row(s) have no value"),
+        (json!({"layer": view, "key": "twin"}), "row(s) repeat another's value"),
+        (json!({"layer": points, "key": "same"}), "its primary key \"id\""),
+        (json!({"key": "id"}), "name the table with \"layer\""),
+        (json!({"database": "mysql://me@127.0.0.1:1/gis", "layer": "t", "key": "id"}), "PostGIS views and tables only"),
+    ] {
+        let mut p = json!({"database": live.url});
+        p.as_object_mut().unwrap().extend(params.as_object().unwrap().clone());
+        let e = s.run("layer.addDatabase", &p).unwrap_err();
+        assert!(e.contains(says), "{params}: {e}");
+    }
+    assert_eq!(s.map().layers.len(), before);
+}

@@ -876,7 +876,7 @@ server itself: see [PostgreSQL and PostGIS](data.md#postgresql-and-postgis).
 
 | Source | How to add it | Notes |
 | --- | --- | --- |
-| PostGIS table or view | Home › Add › Add Data › Database… (`layer.addDatabase`) with a libpq connection string or `postgresql://` address | Large tables read a view at a time by their spatial index, others loaded whole. Kept in the column's own coordinate system when RustGIS knows its SRID (edits are written back in it, with no round trip through longitude/latitude); otherwise converted to longitude/latitude by the server. `"crs"` for geometry that doesn't say. A column of mixed types becomes a layer per type. The password is kept for the session only. |
+| PostGIS table or view | Home › Add › Add Data › Database… (`layer.addDatabase`) with a libpq connection string or `postgresql://` address | Large tables read a view at a time by their spatial index, others loaded whole. Kept in the column's own coordinate system when RustGIS knows its SRID (edits are written back in it, with no round trip through longitude/latitude); otherwise converted to longitude/latitude by the server. `"crs"` for geometry that doesn't say. `"key"` names a column of whole numbers that gives a view's features ids that last. A column of mixed types becomes a layer per type. The password is kept for the session only. |
 
 ## MySQL and MariaDB
 

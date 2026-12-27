@@ -679,7 +679,7 @@ fn add_layer(s: &mut Session, p: &Value) -> CmdResult {
         // drop the table even if this connection reconnects while reading.
         let reservation = s.reserve_live_postgis(
             table.label(),
-            PostgisOrigin { database: db.label(), table: table.label(), family: None, crs: crs.map(str::to_string) },
+            PostgisOrigin { database: db.label(), table: table.label(), family: None, crs: crs.map(str::to_string), key: None },
             None,
         );
         let (mut ids, mut loaded, mut matched, mut skipped, mut writable) = (Vec::new(), 0u64, 0u64, 0u64, true);
@@ -722,6 +722,7 @@ fn add_layer(s: &mut Session, p: &Value) -> CmdResult {
                         table: table.label(),
                         family: Some(family),
                         crs: crs.map(str::to_string),
+                        key: None,
                     },
                     key: key.unwrap_or_default(),
                     srid: src.srid(),
@@ -1242,7 +1243,8 @@ mod tests {
     fn reading(database: &str, table: &str, edit: bool) -> rustgis_map::Layer {
         let ds = rustgis_data::Dataset::new("L", rustgis_data::GeometryType::Point, Vec::new());
         let mut layer = rustgis_map::Layer::new(1, ds);
-        let origin = rustgis_map::source::PostgisOrigin { database: database.into(), table: table.into(), family: None, crs: None };
+        let origin =
+            rustgis_map::source::PostgisOrigin { database: database.into(), table: table.into(), family: None, crs: None, key: None };
         if edit {
             layer.postgis = Some(rustgis_map::source::PostgisEdit {
                 origin,
@@ -1388,6 +1390,7 @@ mod tests {
                 table: "parcels".into(),
                 family: None,
                 crs: None,
+                key: None,
             },
             server_id: Some(Some("7001:gis".into())),
             live_source: None,
