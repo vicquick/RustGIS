@@ -20386,7 +20386,7 @@ mod tests {
             let s = Symbol { fill: Rgba::rgb(0, 0, 0), stroke: Rgba::TRANSPARENT, stroke_width: 0.0, size, marker: Marker::Square };
             let mut pm = Pixmap::new(80, 80).unwrap();
             crate::canvas::with_canvas(&mut pm, |cv| draw_marker(cv, 40.0, 40.0, &s, 1.0, None, 40.0));
-            pm.data().chunks_exact(4).map(|p| f64::from(p[3]) / 255.0).sum::<f64>()
+            pm.data().as_chunks::<4>().0.iter().map(|p| f64::from(p[3]) / 255.0).sum::<f64>()
         };
         let whole = ink(1.0);
         assert!((ink(0.5) / whole - 0.25).abs() < 0.03, "{} of {whole}", ink(0.5));
