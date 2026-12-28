@@ -636,6 +636,7 @@ fn a_restore_across_postgis_saves_in_one_script_keeps_the_rows_keys() {
                 table: "t".into(),
                 family: None,
                 crs: None,
+                key: None,
             },
             key: "fid".into(),
             srid: 4326,

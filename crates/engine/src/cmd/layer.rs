@@ -9269,7 +9269,10 @@ fn probe_live(live: &LiveDb, tables: Vec<LiveTable>, crs: Option<&str>, key: Opt
     let probe = |t: &LiveTable| {
         live.families(t).map(|mut families| {
             families.sort_by_key(|f| bottom_first(*f));
-            families.into_iter().map(|family| (family, live.open(t, family, crs, key).map(|source| LiveOpened { source, rows: None }))).collect()
+            families
+                .into_iter()
+                .map(|family| (family, live.open(t, family, crs, key).map(|source| LiveOpened { source, rows: None })))
+                .collect()
         })
     };
     let slots: Vec<Mutex<Option<Probed>>> = (0..n).map(|_| Mutex::new(None)).collect();
