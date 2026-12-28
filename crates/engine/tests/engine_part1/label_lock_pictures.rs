@@ -347,6 +347,7 @@ fn headless_first_export_lock_names_incomplete_streamed_layers() {
             table: "public.sites".into(),
             crs: None,
             family: Some(rustgis_data::source::Family::Points),
+            key: None,
         });
         let _open = src.defer_database_open().expect("deferred open");
         assert!(src.is_pending(), "source is pending while opening");

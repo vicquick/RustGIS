@@ -1442,6 +1442,7 @@ mod tests {
                 table: "parcels".into(),
                 family: None,
                 crs: None,
+                key: None,
             },
             server_id: None,
             live_source: Some(std::sync::Arc::new(Moved(info, rows.clone()))),
