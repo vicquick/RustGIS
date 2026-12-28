@@ -841,7 +841,7 @@ fn fill_patterns_long_labels_control_chars_and_axis_updates_report_notices() {
     s.map_mut().layers.iter_mut().find(|l| l.name == "Geology").unwrap().fill_layers = vec![
         FillLayer { pattern: FillPattern::Solid, color: Some(rustgis_map::Rgba::rgb(200, 100, 50)), level: None },
         FillLayer {
-            pattern: FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 1.0, offset: 0.0 },
+            pattern: FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false, dash: None },
             color: Some(rustgis_map::Rgba::rgb(0, 0, 0)),
             level: None,
         },

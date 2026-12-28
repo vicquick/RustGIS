@@ -852,7 +852,7 @@ mod tests {
         let mut map = Map::new("M");
         map.add_dataset(ds);
         map.layers[0].fill_layers = vec![FillLayer {
-            pattern: FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 1.0, offset: 0.0 },
+            pattern: FillPattern::Hatch { angle: 45.0, spacing: 6.0, width: 1.0, offset: 0.0, by_feature: false, dash: None },
             color: Some(Rgba::rgb(200, 0, 0)),
             level: None,
         }];
