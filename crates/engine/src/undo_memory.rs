@@ -362,6 +362,9 @@ fn shallow_buffer_bytes(project: &Project) -> usize {
             for tile in &theme.tiles {
                 add(block(tile.name.capacity()));
             }
+            for style in theme.layers.iter().filter_map(|l| l.style.as_ref()) {
+                add(block(style.capacity()));
+            }
         }
         add(vec_bytes(&map.animation));
         add(vec_bytes(&map.editing.relationships));

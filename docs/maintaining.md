@@ -237,7 +237,9 @@ require nothing.
 
 Projects and map files with a map theme (`themes` on a map, #4887), or with a saved `map.theme.*`
 step, require `map-themes`, so an older reader refuses them instead of saving the map again without
-its themes. A map without themes leaves the key out.
+its themes. A map without themes leaves the key out. A theme that names styles for its layers
+(`style` on a theme's layer), and a saved `map.theme.add` or `map.theme.update` with `styles`, also
+require `map-theme-styles`, or the styles would be lost the same way.
 
 Projects, model files and web tools that save a percent-slope function require `slope-percent`:
 an older reader must refuse them rather than run the saved function in degrees. Project

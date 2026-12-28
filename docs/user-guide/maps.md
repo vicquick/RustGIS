@@ -552,7 +552,8 @@ place names there. On the desktop, its optional `url` selects another Valhalla s
 
 A map theme records which of a map's layers, web tile layers and groups are visible, under a name,
 to show the map in several versions from the same layers: relief or satellite under the same
-roads, with or without the land use. There is no menu for themes yet: run the commands from a
+roads, with or without the land use. It can also name a saved style to draw a layer with.
+There is no menu for themes yet: run the commands from a
 script, the command line, Python or the Assistant.
 
 ```
@@ -564,6 +565,10 @@ map.theme.remove {"name": "Land use"}
 map.themes
 ```
 
+- **Styles** are given with `map.theme.add` or `map.theme.update`, for the layers that take one:
+  `map.theme.add {"name": "Overview", "styles": [{"layer": "Countries", "style": "Pale"}]}`. Applying
+  the theme draws those layers as **Apply Style** does. Updating it keeps the styles of the layers
+  still in the map; `"style": null` takes one off.
 - **Apply** shows and hides what the theme records, as one undo step. A layer, group or tile layer
   of a new name added after the theme keeps its visibility, and a notice says how many it didn't cover, and how
   many it records that are no longer in the map. **Update** records the map as it is now.
@@ -571,7 +576,7 @@ map.themes
   [layouts](layouts.md#layouts). Renaming a theme renames it in the frames that follow it, and
   removing it leaves them showing what the map shows, which is said.
 - A theme doesn't record the view (use a bookmark for that), the basemap set by `map.basemap`
-  when it isn't a web tile layer, or styles.
+  when it isn't a web tile layer, or how the layers are drawn, other than the styles it is given.
 - Web tile layers have no saved id, so they are matched by name, and no order is guessed. Where
   the map holds more tile layers of a name than the theme records, or the theme records that name
   both shown and hidden, they are left as they are, and **New**, **Update** and **Apply** say so:

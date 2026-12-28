@@ -1614,7 +1614,8 @@
           "shaded-relief-tones",
           "layout-picture-clip",
           "blend-add",
-          "feature-blend"
+          "feature-blend",
+          "map-theme-styles"
         ],
         "type": "string"
       },
@@ -1899,7 +1900,8 @@
     "shaded-relief-tones",
     "layout-picture-clip",
     "blend-add",
-    "feature-blend"
+    "feature-blend",
+    "map-theme-styles"
   ],
   "x-rustgis-reads-format": 2,
   "x-rustgis-writes-format": 2

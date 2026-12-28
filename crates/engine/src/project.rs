@@ -303,6 +303,7 @@ pub const CAPABILITIES: &[&str] = &[
     "layout-picture-clip",
     BLEND_ADD,
     FEATURE_BLEND,
+    MAP_THEME_STYLES,
 ];
 /// A layer whose features blend with each other (`Layer::feature_blend`, #2521): an older reader
 /// would draw them over one another and save the project again without it.
@@ -328,6 +329,9 @@ pub(crate) const KEYFRAME_TURN: &str = "keyframe-turn";
 pub(crate) const EMPTY_GROUP_ORDER: &str = "empty-group-order";
 /// A map's themes (`Map::themes`, #4887): an older reader would save the map without them.
 pub(crate) const MAP_THEMES: &str = "map-themes";
+/// The styles a map's themes name for its layers (`ThemeItem::style`): an older reader would save
+/// the themes without them.
+pub(crate) const MAP_THEME_STYLES: &str = "map-theme-styles";
 /// An offline area keeping the versions that lost a sync or a Bring Back
 /// (`OfflineArea::conflicts`, #2468): an older reader would save it again without them.
 pub(crate) const FIELD_CONFLICTS: &str = "field-conflicts";

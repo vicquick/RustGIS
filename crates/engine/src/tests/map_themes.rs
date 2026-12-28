@@ -351,9 +351,9 @@ fn a_theme_changed_after_a_review_needs_a_new_one() {
             true
         }
     }
-    for change in ["record", "group", "tile", "tile_url"] {
-        let mut s = stacked();
-        s.run("map.theme.add", &json!({"name": "a"})).unwrap();
+    for change in ["record", "group", "tile", "tile_url", "style"] {
+        let mut s = styled();
+        s.run("map.theme.add", &json!({"name": "a", "styles": [{"layer": "Cities", "style": "Plain"}]})).unwrap();
         let call = Call::script("map.theme.apply {\"name\": \"a\"}\nproject.connections {}");
         let scope = Scope::assistant(4887, std::sync::Arc::new(Live));
         let Outcome::NeedsApproval(approved) = s.review(&scope, &call) else { panic!("needs review") };
@@ -365,6 +365,7 @@ fn a_theme_changed_after_a_review_needs_a_new_one() {
             "group" => {
                 s.map_mut().add_group(rustgis_map::LayerGroup::new("Later"));
             }
+            "style" => s.project.styles[0].transparency = 25.0,
             "tile" => s.map_mut().tiles[0].name = "Renamed".into(),
             _ => s.map_mut().tiles[0].url = "https://replaced.example.com/{z}/{x}/{y}.png".into(),
         }
@@ -449,7 +450,7 @@ fn a_cog_tile_past_the_theme_layer_limit_reports_loss_on_open() {
     image.visible = false;
     s.map_mut().tiles.push(image);
     s.run("map.theme.add", &json!({"name": "Full"})).unwrap();
-    s.map_mut().themes[0].layers = (100..100 + MAX_THEME_ENTRIES as u32).map(|id| ThemeItem { id, visible: true }).collect();
+    s.map_mut().themes[0].layers = (100..100 + MAX_THEME_ENTRIES as u32).map(|id| ThemeItem::new(id, true)).collect();
     let saved = serde_json::to_string(&s.project).unwrap();
     let mut read = Project::from_json(&saved).unwrap();
     assert_eq!(read.maps[0].themes[0].layers.len(), MAX_THEME_ENTRIES);
@@ -597,4 +598,108 @@ fn a_frame_s_theme_shows_its_web_tiles_and_their_reach_is_reviewed() {
     // A second frame of the same map, without the theme, draws it.
     s.run("layout.addFrame", &json!({})).unwrap();
     assert!(matches!(s.review(&scope, &export), Outcome::Refused(_)), "one frame draws the map's tiles");
+}
+
+/// [`stacked`] with the style `Plain` kept from `Cities`, which is then drawn otherwise.
+fn styled() -> Session {
+    let mut s = stacked();
+    s.run("style.new", &json!({"layer": "Cities", "name": "Plain"})).unwrap();
+    look(&mut s, 40.0);
+    s
+}
+
+/// Draws `Cities` this much transparent.
+fn look(s: &mut Session, transparency: f32) {
+    let id = s.map().layer_by_name("Cities").unwrap().id;
+    s.map_mut().layer_mut(id).unwrap().transparency = transparency;
+}
+
+fn transparency(s: &Session) -> f32 {
+    s.map().layer_by_name("Cities").unwrap().transparency
+}
+
+fn styles(s: &Session, theme: &str) -> Vec<(String, String)> {
+    let map = s.map();
+    let theme = &map.themes[map.theme_index(theme).unwrap()];
+    theme.layers.iter().filter_map(|l| Some((map.layer(l.id)?.name.clone(), l.style.clone()?))).collect()
+}
+
+/// A theme draws the layers it names a style for as Apply Style does, in the one Undo step that
+/// shows and hides, and leaves the others as they are drawn.
+#[test]
+fn applying_a_theme_puts_its_styles_on_their_layers() {
+    let mut s = styled();
+    s.run("map.theme.add", &json!({"name": "a", "styles": [{"layer": "cities", "style": "plain"}]})).unwrap();
+    assert_eq!(styles(&s, "a"), [("Cities".to_string(), "Plain".to_string())]);
+    let listed = s.run("map.themes", &Value::Null).unwrap();
+    assert_eq!(listed[0]["styles"], json!([{"layer": "Cities", "style": "Plain"}]));
+    assert!(s.project.required_capabilities().contains(&crate::project::MAP_THEME_STYLES));
+
+    show(&mut s, "Rivers", false);
+    let steps = s.undo_labels().count();
+    let r = s.run("map.theme.apply", &json!({"name": "a"})).unwrap();
+    assert_eq!((&r["changed"], &r["styled"]), (&json!(1), &json!(1)));
+    assert_eq!((transparency(&s), s.undo_labels().count()), (0.0, steps + 1));
+    // As it is already: no step.
+    s.run("map.theme.apply", &json!({"name": "a"})).unwrap();
+    assert_eq!(s.undo_labels().count(), steps + 1);
+    assert!(s.undo());
+    assert_eq!(transparency(&s), 40.0);
+    // Only the style differs: a step all the same.
+    show(&mut s, "Rivers", true);
+    let steps = s.undo_labels().count();
+    assert_eq!(s.run("map.theme.apply", &json!({"name": "a"})).unwrap()["changed"], 0);
+    assert_eq!((transparency(&s), s.undo_labels().count()), (0.0, steps + 1));
+
+    // A style gone since is said, and the rest applied.
+    look(&mut s, 40.0);
+    s.run("style.remove", &json!({"name": "Plain"})).unwrap();
+    let (r, notices) = said(&mut s, "map.theme.apply", json!({"name": "a"}));
+    assert_eq!((&r["styled"], transparency(&s)), (&json!(0), 40.0));
+    assert_eq!(notices, ["1 style(s) of map theme 'a' not applied: 'Plain' on 'Cities' (no such style)"]);
+}
+
+/// Updating a theme keeps the styles of the layers still in the map, shown or not, but for those
+/// given; a layer gone takes its style along.
+#[test]
+fn updating_a_theme_keeps_its_styles() {
+    let mut s = styled();
+    s.run("style.new", &json!({"layer": "Rivers", "name": "Water"})).unwrap();
+    let both = json!([{"layer": "Cities", "style": "Plain"}, {"layer": "Rivers", "style": "Water"}]);
+    s.run("map.theme.add", &json!({"name": "a", "styles": both})).unwrap();
+    show(&mut s, "Cities", false);
+    s.run("map.theme.update", &json!({"name": "a"})).unwrap();
+    assert_eq!(styles(&s, "a").len(), 2);
+    s.run("map.theme.update", &json!({"name": "a", "styles": [{"layer": "Rivers", "style": null}]})).unwrap();
+    assert_eq!(styles(&s, "a"), [("Cities".to_string(), "Plain".to_string())]);
+    s.run("layer.remove", &json!({"layer": "Cities"})).unwrap();
+    s.run("map.theme.update", &json!({"name": "a"})).unwrap();
+    assert!(!s.map().themes[0].names_styles());
+    // A new theme names none, whatever other themes do.
+    s.run("map.theme.add", &json!({"name": "b"})).unwrap();
+    assert!(!s.map().themes[1].names_styles());
+}
+
+#[test]
+fn styles_a_theme_cannot_take_are_refused() {
+    let mut s = styled();
+    let cities = s.map().layer_by_name("Cities").unwrap().id;
+    s.run("map.theme.add", &json!({"name": "a"})).unwrap();
+    let before = s.map().themes.clone();
+    for (given, why) in [
+        (json!([{"layer": "Nowhere", "style": "Plain"}]), "Nowhere"),
+        (json!([{"layer": 999, "style": "Plain"}]), "999"),
+        (json!([{"layer": "Cities", "style": "Purple"}]), "no style 'Purple'"),
+        (json!([{"layer": "Rivers", "style": "Plain"}]), "Plain is a"),
+        (json!([{"layer": "Cities", "style": "Plain"}, {"layer": cities, "style": "Plain"}]), "listed twice"),
+        (json!([{"style": "Plain"}]), "name or id"),
+        (json!([{"layer": "Cities"}]), "a project style's name"),
+        (json!("Plain"), "styles is a list"),
+    ] {
+        for id in ["map.theme.add", "map.theme.update"] {
+            let e = s.run(id, &json!({"name": "a", "styles": given})).unwrap_err();
+            assert!(e.contains(why), "{id}: {e}");
+        }
+    }
+    assert_eq!(s.map().themes, before);
 }

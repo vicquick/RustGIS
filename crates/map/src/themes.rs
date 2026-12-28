@@ -38,10 +38,21 @@ pub struct MapTheme {
 }
 
 /// A layer or group a theme records.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThemeItem {
     pub id: u32,
     pub visible: bool,
+    /// The project style a layer is drawn with, by name; None leaves it drawn as the map draws
+    /// it. A group has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+}
+
+impl ThemeItem {
+    /// Records that `id` is shown or hidden, with no style.
+    pub fn new(id: u32, visible: bool) -> Self {
+        ThemeItem { id, visible, style: None }
+    }
 }
 
 /// A web tile layer a theme records.
@@ -49,6 +60,25 @@ pub struct ThemeItem {
 pub struct ThemeTile {
     pub name: String,
     pub visible: bool,
+}
+
+impl MapTheme {
+    /// Whether it names a style for any of its layers.
+    pub fn names_styles(&self) -> bool {
+        self.layers.iter().any(|l| l.style.is_some())
+    }
+
+    /// Takes the styles `old` names for the layers both record, which the map can't be asked for:
+    /// a layer keeps no note of the style it was given.
+    pub fn keep_styles(&mut self, old: &MapTheme) {
+        let mut styles: HashMap<u32, &String> = HashMap::new();
+        for (id, style) in old.layers.iter().filter_map(|l| Some((l.id, l.style.as_ref()?))) {
+            styles.entry(id).or_insert(style);
+        }
+        for layer in &mut self.layers {
+            layer.style = styles.get(&layer.id).map(|s| (*s).clone());
+        }
+    }
 }
 
 /// What applying a theme to its map does, counting layers, web tile layers and groups.
@@ -105,8 +135,8 @@ impl Map {
         }
         Ok(MapTheme {
             name,
-            layers: self.layers.iter().map(|l| ThemeItem { id: l.id, visible: l.visible }).collect(),
-            groups: self.groups.iter().map(|g| ThemeItem { id: g.id, visible: g.visible }).collect(),
+            layers: self.layers.iter().map(|l| ThemeItem::new(l.id, l.visible)).collect(),
+            groups: self.groups.iter().map(|g| ThemeItem::new(g.id, g.visible)).collect(),
             tiles: self.tiles.iter().map(|t| ThemeTile { name: t.name.clone(), visible: t.visible }).collect(),
         })
     }
@@ -261,7 +291,7 @@ impl Map {
             };
             if had {
                 if theme.layers.len() < MAX_THEME_ENTRIES {
-                    theme.layers.push(ThemeItem { id, visible });
+                    theme.layers.push(ThemeItem::new(id, visible));
                 } else {
                     dropped += 1;
                 }
@@ -487,7 +517,7 @@ mod tests {
     #[test]
     fn converting_a_tile_keeps_theme_layers_within_the_limit() {
         let mut m = themed(&[("Image", false)]);
-        m.themes[0].layers = (1..=MAX_THEME_ENTRIES as u32).map(|id| ThemeItem { id, visible: true }).collect();
+        m.themes[0].layers = (1..=MAX_THEME_ENTRIES as u32).map(|id| ThemeItem::new(id, true)).collect();
         let records = m.all_theme_tile_records();
         m.tiles.clear();
         let dropped = m.follow_tile_to_layer("Image", &records[0], MAX_THEME_ENTRIES as u32 + 1);
@@ -611,6 +641,28 @@ mod tests {
         let page = layout.with_themes(&mut maps).unwrap();
         let shows = [1, 2].map(|id| page.frame_shows(&maps, id).unwrap().layers[0].name.clone());
         assert_eq!(shows, ["a", "b"]);
+    }
+
+    /// A theme that names no style is written as before there were any.
+    #[test]
+    fn a_layer_s_style_is_kept_and_none_is_not_written() {
+        let mut m = Map::new("Map");
+        let (a, b) = (layer(&mut m, "a"), layer(&mut m, "b"));
+        let mut theme = m.record_theme("t".into()).unwrap();
+        let text = serde_json::to_string(&theme).unwrap();
+        assert!(!text.contains("style") && !theme.names_styles(), "{text}");
+        theme.layers.iter_mut().find(|l| l.id == b).unwrap().style = Some("Bold".into());
+        let read: MapTheme = serde_json::from_str(&serde_json::to_string(&theme).unwrap()).unwrap();
+        assert!(read == theme && read.names_styles());
+
+        // Recorded again without `a`, with a layer `b`'s style stays with.
+        m.remove_layers(&[a]);
+        let c = layer(&mut m, "c");
+        let mut now = m.record_theme("t".into()).unwrap();
+        now.keep_styles(&theme);
+        let styles: Vec<_> = now.layers.iter().map(|l| (l.id, l.style.as_deref())).collect();
+        assert_eq!(styles.len(), 2);
+        assert!(styles.contains(&(b, Some("Bold"))) && styles.contains(&(c, None)), "{styles:?}");
     }
 
     #[test]

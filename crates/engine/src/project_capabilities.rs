@@ -1075,6 +1075,7 @@ const COMMAND_CAPABILITIES: &[(&str, CommandCheck)] = &[
     ("layout-picture-clip", command_clips_picture),
     (super::BLEND_ADD, command_blends_additively),
     (super::FEATURE_BLEND, command_blends_features),
+    (super::MAP_THEME_STYLES, command_names_theme_styles),
 ];
 
 /// A saved `layer.definitionQuery` targeting a standalone table via `"table"` (#4075): an older
@@ -2747,6 +2748,16 @@ fn command_dates_day_first(id: &str, params: &Value) -> bool {
             imported_layout(id, params, &["\"day_first_date\""]).is_some_and(|l| l.day_first_date)
         }
         "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_dates_day_first)),
+        _ => false,
+    }
+}
+
+/// A saved step that names styles for a theme's layers (`map.theme.add` or `map.theme.update` with
+/// `styles`): a reader without them would record the theme without the styles.
+fn command_names_theme_styles(id: &str, params: &Value) -> bool {
+    match id {
+        "map.theme.add" | "map.theme.update" => params.get("styles").is_some_and(|s| !s.is_null()),
+        "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_names_theme_styles)),
         _ => false,
     }
 }
@@ -4926,9 +4937,11 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
     let mut grid_picked = false;
     let mut empty_group_order = false;
     let mut themes = false;
+    let mut theme_styles = false;
     for map in maps {
         // Map themes (#4887), which an older reader would save the map without.
         themes |= !map.themes.is_empty();
+        theme_styles |= map.themes.iter().any(rustgis_map::MapTheme::names_styles);
         // A keyframe keeping a bearing or pitch (#4497), 0 included: an older reader would play
         // and export it at the camera's own and save it without, so it would follow the camera.
         keyframe_turn |= map.animation.iter().any(rustgis_map::view::Keyframe::keeps_turn);
@@ -5152,6 +5165,7 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
         (keyframe_turn, super::KEYFRAME_TURN),
         (empty_group_order, super::EMPTY_GROUP_ORDER),
         (themes, super::MAP_THEMES),
+        (theme_styles, super::MAP_THEME_STYLES),
     ]
     .into_iter()
     .filter_map(|(used, name)| used.then_some(name))
@@ -7218,6 +7232,17 @@ mod tests {
             (&["layout-picture-source"], "layout.update", json!({"element": 1, "path": "logo.png"})),
             (&["layout-picture-clip"], "layout.update", json!({"element": 1, "clip": "circle"})),
             (&["layout-picture-clip"], "layout.addElement", json!({"kind": "picture", "image": "iVBORw0KGgo=", "clip": "rounded"})),
+            (
+                &[crate::project::MAP_THEMES, crate::project::MAP_THEME_STYLES],
+                "map.theme.add",
+                json!({"name": "Day", "styles": [{"layer": 1, "style": "Bold"}]}),
+            ),
+            (
+                &[crate::project::MAP_THEMES, crate::project::MAP_THEME_STYLES],
+                "map.theme.update",
+                json!({"name": "Day", "styles": [{"layer": 1, "style": null}]}),
+            ),
+            (&[crate::project::MAP_THEMES], "map.theme.update", json!({"name": "Day", "styles": null})),
             (&[], "layout.update", json!({"element": 1, "clip": "rectangle"})),
             (&[], "layout.update", json!({"element": 1, "clip": " Rectangle "})),
             (&["layout-picture-clip"], "layout.update", json!({"element": 1, "clip": "rectangle", "radius": 2})),

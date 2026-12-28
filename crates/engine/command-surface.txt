@@ -388,11 +388,11 @@ map.setPitch pitch by
 map.setScale scale
 map.setTiles name? index? id? visible? opacity? blend? resampling? move? to? rename? bands? range? dequantize? scaled? legend? hiddenLayers? layers? styleLayers? singleImage? tileSize? minZoom? maxZoom? mask?
 map.terrain layer? tiles? encoding? exaggeration? block? water? off?
-map.theme.add name map?
+map.theme.add name styles? map?
 map.theme.apply name map?
 map.theme.remove name map?
 map.theme.rename name newName map?
-map.theme.update name map?
+map.theme.update name styles? map?
 map.themes map?
 map.thumbnail create? image? path? clear?
 map.tiles
