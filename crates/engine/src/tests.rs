@@ -39490,6 +39490,7 @@ fn a_script_gives_a_new_postgis_row_no_key_it_deleted() {
                 table: "t".into(),
                 family: None,
                 crs: None,
+                condition: None,
             },
             key: "fid".into(),
             srid: 4326,
