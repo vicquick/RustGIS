@@ -304,6 +304,7 @@ pub const CAPABILITIES: &[&str] = &[
     BLEND_ADD,
     FEATURE_BLEND,
     MAP_THEME_STYLES,
+    LAYER_STYLES,
     LAYOUT_FRAME_THEME_EXPRESSIONS,
 ];
 /// A layer whose features blend with each other (`Layer::feature_blend`, #2521): an older reader
@@ -333,6 +334,9 @@ pub(crate) const MAP_THEMES: &str = "map-themes";
 /// The styles a map's themes name for its layers (`ThemeItem::style`): an older reader would save
 /// the themes without them.
 pub(crate) const MAP_THEME_STYLES: &str = "map-theme-styles";
+/// A layer's named styles (`Layer::styles`, QGIS's style manager): an older reader would save the
+/// layer with the style it is drawn with alone.
+pub(crate) const LAYER_STYLES: &str = "layer-styles";
 /// Expressions naming the map theme a layout's map frame follows on each map series page
 /// (`Layout::frame_theme_expressions`): an older reader would draw the frame as its map is and save
 /// the layout without them.

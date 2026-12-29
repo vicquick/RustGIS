@@ -93,6 +93,8 @@ fn bare(layer: &Layer) -> Layer {
         anonymous,
         credit,
         exclusions: _,
+        // The styles it isn't drawn with: not drawn.
+        styles: _,
         instance_id,
         replacement_rev,
         // Caches, emptied below.
@@ -196,6 +198,7 @@ fn bare(layer: &Layer) -> Layer {
         credit: credit.clone(),
         // Not drawn, so not compared.
         exclusions: Default::default(),
+        styles: None,
         instance_id: *instance_id,
         replacement_rev: *replacement_rev,
         projected: projected.clone(),
@@ -317,6 +320,8 @@ impl LayerLook {
             credit: _,
             // Which features need attention: not drawn.
             exclusions: _,
+            // The styles it isn't drawn with: not drawn.
+            styles: _,
             instance_id,
             replacement_rev,
             // Caches worked out from the rows, which are compared themselves.

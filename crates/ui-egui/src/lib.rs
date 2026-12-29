@@ -85,6 +85,7 @@ mod labelpane;
 mod labelweights;
 mod layerchooser;
 mod layerprops;
+mod layerstyles;
 mod layoutview;
 #[cfg(not(target_arch = "wasm32"))]
 mod localagents;

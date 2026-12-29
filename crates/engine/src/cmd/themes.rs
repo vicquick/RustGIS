@@ -72,6 +72,8 @@ fn given_styles(s: &Session, mi: usize, p: &Value) -> Result<Vec<(u32, Option<St
         }
         let style = match item.get("style") {
             Some(Value::Null) => None,
+            // The layer's own style of that name first (QGIS's), else a project style.
+            Some(Value::String(name)) if layer.style_named(name).is_some() => layer.style_named(name).map(str::to_string),
             Some(Value::String(name)) => {
                 let named = s.project.styles.iter().find(|t| t.name.eq_ignore_ascii_case(name));
                 let style = named.ok_or_else(|| format!("no style '{name}'"))?;
@@ -85,6 +87,19 @@ fn given_styles(s: &Session, mi: usize, p: &Value) -> Result<Vec<(u32, Option<St
         out.push((layer.id, style));
     }
     Ok(out)
+}
+
+/// Records for each layer `theme` shows that has styles of its own the one it is drawn with now, as
+/// a QGIS theme does. A layer it hides keeps the style it is in, so it names none of the layer's.
+pub(crate) fn record_layer_styles(map: &Map, theme: &mut MapTheme) {
+    for item in &mut theme.layers {
+        let Some(l) = map.layer(item.id).filter(|l| l.has_other_styles()) else { continue };
+        if item.visible {
+            item.style = Some(l.current_style().to_string());
+        } else if item.style.as_deref().is_some_and(|s| l.style_named(s).is_some()) {
+            item.style = None;
+        }
+    }
 }
 
 /// Gives the layers of `theme` the styles [`given_styles`] read.
@@ -108,6 +123,8 @@ struct StylesPut {
     fills: Vec<String>,
     /// The styles not put on their layers, each with its layer and why.
     refused: Vec<String>,
+    /// Whether a layer's own style it switched to places labels elsewhere than a lock holds.
+    relock: bool,
 }
 
 /// Draws the layers of `map` with the styles `theme` names for them, as `style.apply` does.
@@ -117,6 +134,14 @@ fn put_styles(map: &mut Map, theme: &MapTheme, styles: &[StyleItem]) -> StylesPu
         let Some(name) = &recorded.style else { continue };
         // One removed since the theme was made is counted with those missing.
         let Some(layer) = map.layer_mut(recorded.id) else { continue };
+        if layer.style_named(name).is_some() {
+            let labels = layer.labels.clone();
+            let switched = layer.use_style(name).unwrap_or(false);
+            done.changed |= switched;
+            done.relock |= switched && !super::labels::lock_holds(layer, &labels);
+            done.styled.push(layer.id);
+            continue;
+        }
         let refused = |why: &str| format!("'{}' on '{}' ({why})", short_name(name), short_name(&layer.name));
         let Some(style) = styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)) else {
             done.refused.push(refused("no such style"));
@@ -145,7 +170,7 @@ pub(crate) fn style_copy(copy: &mut Map, theme: &MapTheme, styles: &[StyleItem])
     }
     let mut put = put_styles(copy, theme, styles);
     // The copy's labels are placed anew, as the map's would be.
-    if put.labels.take_relock() {
+    if put.labels.take_relock() | put.relock {
         copy.label_lock = None;
         copy.label_lock_line_anchors.clear();
     }
@@ -166,7 +191,7 @@ pub(crate) fn say_copy_styles(s: &mut Session, refused: std::collections::BTreeS
 fn say_styles(s: &mut Session, mi: usize, name: &str, mut put: StylesPut) {
     let Some(map) = s.project.maps.get_mut(mi) else { return };
     // The labels' lock is this map's, which needn't be the active one.
-    if put.labels.take_relock() {
+    if put.labels.take_relock() | put.relock {
         map.label_lock = None;
         map.label_lock_line_anchors.clear();
     }
@@ -262,6 +287,7 @@ fn add(s: &mut Session, p: &Value) -> CmdResult {
     }
     let name = unique_name(map, None, &given);
     let mut theme = map.record_theme(name.clone())?;
+    record_layer_styles(map, &mut theme);
     set_styles(&mut theme, styles);
     let ti = map.themes.len();
     map.themes.push(theme);
@@ -323,6 +349,9 @@ fn update(s: &mut Session, p: &Value) -> CmdResult {
     let mut now = map.record_theme(name.clone())?;
     let theme: &mut MapTheme = map.themes.get_mut(ti).ok_or("no map theme")?;
     now.keep_styles(theme);
+    // A layer with styles of its own: the one drawn now, as Replace in QGIS records it.
+    record_layer_styles(map, &mut now);
+    let theme: &mut MapTheme = map.themes.get_mut(ti).ok_or("no map theme")?;
     set_styles(&mut now, styles);
     if *theme == now {
         s.request_only = true;

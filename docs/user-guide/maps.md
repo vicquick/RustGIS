@@ -558,9 +558,9 @@ The eye button at the top of the Layers pane (**Map Themes**) lists the themes o
 When the map is as one of them puts it, that theme's name stands beside the button and opens the same
 list.
 
-- Click a theme to put the map into it. A dot marks the theme the map shows, but neither it nor the
-  name beside the button is ever a theme that names styles, as a layer doesn't keep which style it
-  was given.
+- Click a theme to put the map into it. A dot marks the theme the map shows. A theme that names a
+  layer's own [styles](#layer-styles) is marked when each layer is drawn with the style it names; one
+  that names a saved project style never is, as a layer doesn't keep which of those it was given.
 - **Add Theme…** records the map as it is now under a name, and **Replace Theme** records it in place
   of a theme's.
 - **Remove Theme** takes a theme out of the map. Its layers stay as they are.
@@ -577,6 +577,9 @@ map.theme.remove {"name": "Land use"}
 map.themes
 ```
 
+- **Add Theme** and **Replace Theme** record, for each layer they show with [styles of its
+  own](#layer-styles), the one it is drawn with, and applying the theme switches the layer back to
+  it. A layer the theme hides keeps the style it is in.
 - **Styles** are given with `map.theme.add` or `map.theme.update`, for the layers that take one:
   `map.theme.add {"name": "Overview", "styles": [{"layer": "Countries", "style": "Pale"}]}`. Applying
   the theme draws those layers as **Apply Style** does. Updating it keeps the styles of the layers
@@ -595,9 +598,40 @@ map.themes
   give them different names and update the theme. Renaming with `map.setTiles` keeps a tile layer
   in its themes when no other tile layer has the old or the new name. A plain COG tile layer that
   a project or map file opens as a raster layer stays in its themes where its name told it apart.
+- Renaming a layer's style renames it in the themes that name it; removing it leaves them drawing
+  the layer as the map does, which is said.
 - Themes belong to their map: they are saved with it in the project and in a map file, and
   `map.duplicate` copies them. A map takes up to 200. A mobile map package leaves them out, as it
   drops hidden layers, and publishing to GeoLens leaves them out too; both say so.
+
+## Layer styles
+
+A layer can keep several looks under names, as QGIS's style manager does: a day and a night
+version, or one per plan. Each style holds how the layer is drawn and labelled (its renderer,
+labels, opacity, blending, effects, scale range and, for a raster, its colours); the data, filter
+and fields are the layer's, whatever the style.
+
+- **Styles** in the layer's right-click menu lists them, the one it is drawn with marked; click
+  another to switch. **Add…** keeps the look under a new name and goes on drawing with it,
+  **Rename Current…** and **Remove Current** act on the one in use (the last one can't be removed).
+- The **Style** row at the top of Layer Properties, and of the Symbology pane once the layer has a
+  second style, switches them too, and its **⋯** button adds, renames and removes them. A change made in the pane or the properties
+  goes to the style in use.
+- Switching, adding, renaming and removing are each one undo step, and the styles are saved with
+  the layer in the project and in a map file. A layer takes up to 100.
+- [Map themes](#map-themes) record each layer's style, so a theme can draw the same layer
+  differently. A QGIS project's layer styles and its map themes come in with it.
+
+```
+layer.styles {"layer": "Roads"}
+layer.style.add {"layer": "Roads", "name": "Night"}
+layer.style.use {"layer": "Roads", "name": "default"}
+layer.style.rename {"layer": "Roads", "name": "Night", "newName": "Dark"}
+layer.style.remove {"layer": "Roads", "name": "Dark"}
+```
+
+Saved project styles (**Save Style** / **Apply Style**, `style.new` / `style.apply`) are something
+else: a look kept by the project that any layer of the same kind can be given.
 
 ## Basemaps
 

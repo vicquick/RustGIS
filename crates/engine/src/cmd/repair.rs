@@ -452,6 +452,7 @@ fn install(s: &mut Session, prepared: Prepared, reloading: bool) -> Result<(), S
             let moved = l.labels.in_order().map(|class| class.moved.len()).sum();
             l.labels.default.moved.clear();
             l.labels.classes.iter_mut().for_each(|class| class.moved.clear());
+            l.retain_other_moves(|_| false);
             if l.dataset.geometry_type == rustgis_data::GeometryType::None
                 && dataset.geometry_type != rustgis_data::GeometryType::None
                 && let rustgis_map::Renderer::Single(sym) = &l.renderer

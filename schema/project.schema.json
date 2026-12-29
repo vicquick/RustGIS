@@ -1617,6 +1617,7 @@
           "feature-blend",
           "map-theme-styles",
           "map-theme-styles",
+          "layer-styles",
           "layout-frame-theme-expressions"
         ],
         "type": "string"
@@ -1905,6 +1906,7 @@
     "feature-blend",
     "map-theme-styles",
     "map-theme-styles",
+    "layer-styles",
     "layout-frame-theme-expressions"
   ],
   "x-rustgis-reads-format": 2,

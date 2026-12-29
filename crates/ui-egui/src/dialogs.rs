@@ -474,6 +474,8 @@ impl Dialogs {
             "createPointXY" => "createPointXY",
             "bookmark" => "bookmark",
             "mapTheme" => "mapTheme",
+            "addLayerStyle" => "addLayerStyle",
+            "renameLayerStyle" => "renameLayerStyle",
             "themeExpression" => "themeExpression",
             "addField" => "addField",
             "calculateField" => "calculateField",
@@ -517,7 +519,11 @@ impl Dialogs {
             "exportOrbit" => "exportOrbit",
             other => return Err(format!("unknown dialog '{other}'")),
         };
-        if matches!(name, "addField" | "calculateField" | "renameLayer" | "exportLayer" | "defineProjection") && active.is_none() {
+        if matches!(
+            name,
+            "addField" | "calculateField" | "renameLayer" | "addLayerStyle" | "renameLayerStyle" | "exportLayer" | "defineProjection"
+        ) && active.is_none()
+        {
             return Err(tl!("select a layer in the Layers pane first").into());
         }
         if name == "exportLayer" && active.is_some_and(|l| l.is_raster()) {
@@ -552,7 +558,7 @@ impl Dialogs {
         // layer was named.
         let captured = match name {
             "selectByAttributes" => active.or_else(|| s.map().layers.first()),
-            "renameLayer" => active,
+            "renameLayer" | "addLayerStyle" | "renameLayerStyle" => active,
             "addField" | "calculateField" if layer.is_some() => active,
             _ => None,
         };
@@ -584,6 +590,8 @@ impl Dialogs {
             }
             "bookmark" => self.text = rustgis_engine::cmd::navigate::new_bookmark_name(s.map()),
             "mapTheme" => self.text = crate::mapthemes::new_name(s.map()),
+            "addLayerStyle" => self.text = active.map(crate::layerstyles::new_name).unwrap_or_default(),
+            "renameLayerStyle" => self.text = active.map(|l| l.current_style().to_string()).unwrap_or_default(),
             "camera" => {
                 let c = s.map().center_lonlat();
                 self.a = format!("{:.5}", c.x);
@@ -779,6 +787,8 @@ pub fn show(app: &mut RustGisApp, ctx: &egui::Context) {
         "createPointXY" => "Create Point by Coordinates",
         "bookmark" => "New Bookmark",
         "mapTheme" => "Add Map Theme",
+        "addLayerStyle" => "Add Layer Style",
+        "renameLayerStyle" => "Rename Layer Style",
         "themeExpression" => "Theme per page (expression)",
         "addField" => "Add Field",
         "calculateField" => "Calculate Field",
@@ -1255,6 +1265,21 @@ pub fn show(app: &mut RustGisApp, ctx: &egui::Context) {
                 close = buttons(app, ui, "Add", |app| {
                     let name = app.dialogs.text.trim().to_string();
                     crate::mapthemes::add(app, &name)
+                });
+            }
+            "addLayerStyle" => {
+                name_box(app, ui, tl!("Name"));
+                ui.label(tl!("A new style of the layer, drawn as it is now. The style it had keeps how it looks."));
+                close = buttons(app, ui, "Add", |app| {
+                    let p = app.dialogs.on_field(&app.session, json!({"name": app.dialogs.text}))?;
+                    app.run("layer.style.add", p).map(|_| ())
+                });
+            }
+            "renameLayerStyle" => {
+                name_box(app, ui, tl!("Name"));
+                close = buttons(app, ui, "Rename", |app| {
+                    let p = app.dialogs.on_field(&app.session, json!({"newName": app.dialogs.text}))?;
+                    app.run("layer.style.rename", p).map(|_| ())
                 });
             }
             "themeExpression" => close = crate::layoutview::theme_expression::form(app, ui),

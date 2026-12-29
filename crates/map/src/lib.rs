@@ -23,6 +23,7 @@ pub mod ground;
 pub mod hit_index;
 pub mod join;
 pub mod label_by;
+pub mod layer_styles;
 pub mod layout;
 mod legend_classes;
 pub mod lod;
@@ -425,6 +426,10 @@ pub struct Layer {
     /// the layer's copies, as the features are, until a command changes it.
     #[serde(default, skip_serializing_if = "exclusions::Exclusions::is_empty")]
     pub exclusions: exclusions::Exclusions,
+    /// Its named styles and which it is drawn with now, as QGIS's style manager keeps them
+    /// ([`layer_styles`]); `None` for a layer with its one style alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub styles: Option<layer_styles::LayerStyles>,
     /// Process-local identity, preserved by snapshots but never stored in a project.
     #[serde(skip, default = "next_layer_instance")]
     instance_id: u64,
@@ -683,6 +688,7 @@ impl Layer {
             anonymous: _,
             credit: _,
             exclusions: _,
+            styles: _,
             instance_id: _,
             replacement_rev: _,
             projected: _,
@@ -830,6 +836,7 @@ impl Layer {
         let moved = self.labels.in_order().map(|class| class.moved.len()).sum();
         self.labels.default.moved.clear();
         self.labels.classes.iter_mut().for_each(|class| class.moved.clear());
+        self.retain_other_moves(|_| false);
         src.reads = self.source.as_ref().map_or(0, |old| old.reads);
         if let Some(info) = src.info() {
             if self.dataset.geometry_type == rustgis_data::GeometryType::None
@@ -901,6 +908,9 @@ impl Layer {
     /// any new rows can be paired with it. Obsolete label moves are reset with a counted note,
     /// including on failed reopening. External source changes still use strict validation.
     pub fn refresh_replaced_source(&mut self) -> Result<(), String> {
+        if self.source.is_some() {
+            self.retain_other_moves(|_| false);
+        }
         let Some(source) = &mut self.source else { return Ok(()) };
         let moved: usize = std::iter::once(&self.labels.default).chain(&self.labels.classes).map(|class| class.moved.len()).sum();
         self.labels.default.moved.clear();
@@ -1013,6 +1023,7 @@ impl Layer {
             anonymous: false,
             credit: None,
             exclusions: Default::default(),
+            styles: None,
             projected: Default::default(),
             projected_own: false,
             display: None,
@@ -6999,6 +7010,7 @@ impl Layer {
             anonymous: _,
             credit: _,
             exclusions: _,
+            styles: _,
             instance_id: _,
             projected: _,
             projected_own: _,

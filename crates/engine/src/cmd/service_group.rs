@@ -535,6 +535,7 @@ fn refresh(s: &mut Session, p: &Value) -> CmdResult {
             moved += layer.labels.in_order().map(|class| class.moved.len()).sum::<usize>();
             layer.labels.default.moved.clear();
             layer.labels.classes.iter_mut().for_each(|class| class.moved.clear());
+            layer.retain_other_moves(|_| false);
             // The joins are worked out again after the command: what reads one isn't judged here.
             let named = |name: &str| crate::cmd::join::awaits_field(&layer.joins, &layer.dataset, &had, name);
             let joined_renderer = match &layer.renderer {

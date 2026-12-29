@@ -210,9 +210,10 @@ mod tests {
             ("layer.listLyaers", None),
             // `projection` starts with the namespace but doesn't restate it.
             ("project.projection", Some("map.projection")),
-            // `style` is `symbology`, an id word; `map.setTheme` has it only in its label ("Set
-            // Basemap Style"), which isn't enough.
-            ("tool.styleLayer", Some("layer.symbol*")),
+            // `style` and `layer` are the id words of a layer's named styles (`layer.styles`), first
+            // among them the list; `map.setTheme` has `style` only in its label ("Set Basemap
+            // Style"), which isn't enough.
+            ("tool.styleLayer", Some("layer.style*")),
         ];
         let s = crate::Session::new(crate::Project::default());
         let mut wrong = Vec::new();

@@ -231,10 +231,18 @@ impl Map {
     }
 
     /// Whether the map is as theme `index` puts it: applying it would show and hide nothing.
-    /// Never for a theme that names styles, as a layer keeps no note of the style it was given,
-    /// nor for one that records nothing the map has.
+    /// Never for a theme that names project styles, as a layer keeps no note of one it was given
+    /// (a layer's own styles it is drawn with are), nor for one that records nothing the map has.
     pub fn shows_theme(&self, index: usize) -> bool {
-        let Some(theme) = self.themes.get(index).filter(|t| !t.names_styles()) else { return false };
+        // A project style a theme names can't be told from how the layer is drawn; a layer's own
+        // style can, by its name.
+        let drawn = |t: &MapTheme| {
+            t.layers
+                .iter()
+                .filter_map(|i| Some((i.id, i.style.as_deref()?)))
+                .all(|(id, style)| self.layer(id).is_none_or(|l| l.style_named(style).is_some_and(|s| s == l.current_style())))
+        };
+        let Some(theme) = self.themes.get(index).filter(|t| drawn(t)) else { return false };
         // The first layer that tells them apart ends it: the Layers pane asks this of each theme
         // every frame, and most were recorded with the layers in the map's order.
         if theme.layers.iter().zip(&self.layers).any(|(e, l)| e.id == l.id && e.visible != l.visible) {

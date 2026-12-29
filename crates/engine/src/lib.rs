@@ -2279,7 +2279,8 @@ fn forget_label_state_of_removed_features(before: &Project, after: &mut Project)
                 continue;
             }
             // Bound the lookup by saved label state, not the feature count. Off-window ids stay put.
-            let mut gone: std::collections::HashSet<u64> = l.labels.in_order().flat_map(|c| c.moved.iter().map(|m| m.id)).collect();
+            let mut gone: std::collections::HashSet<u64> =
+                l.labels.in_order().flat_map(|c| c.moved.iter().map(|m| m.id)).chain(l.other_moves()).collect();
             if let Some(lock) = &m.label_lock {
                 gone.extend(lock.iter().filter(|((layer, ..), _)| *layer == l.id).map(|((_, id, ..), _)| *id));
             }
@@ -2295,6 +2296,7 @@ fn forget_label_state_of_removed_features(before: &Project, after: &mut Project)
             for c in std::iter::once(&mut l.labels.default).chain(l.labels.classes.iter_mut()) {
                 c.moved.retain(|entry| !gone.contains(&entry.id));
             }
+            l.retain_other_moves(|id| !gone.contains(&id));
             if let Some(lock) = &mut m.label_lock {
                 lock.retain(|((layer, id, ..), _)| *layer != l.id || !gone.contains(id));
             }

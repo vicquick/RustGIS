@@ -141,6 +141,7 @@ A large serif title; the note, the locator and the legend in a column at the rig
 A later read succeeded.	Ein späterer Lesevorgang war erfolgreich.
 A latitude and longitude (40.7, -74.0 or 40°42'N 74°0'W), a layer, a bookmark or a value in a layer's table. Enter picks the highlighted row; Search places looks the text up as a place	Breite und Länge (40.7, -74.0 oder 40°42'N 74°0'W), ein Layer, ein Lesezeichen oder ein Wert in der Tabelle eines Layers. Enter wählt die hervorgehobene Zeile; Orte suchen sucht den Text als Ort
 a layer isn't cut: copy it, then remove it with Delete	ein Layer wird nicht ausgeschnitten: Kopieren Sie ihn und entfernen Sie ihn dann mit Entf
+A layer keeps at least one style	Ein Layer behält mindestens einen Stil
 A layer keeps at most {max} label classes besides Default.	Ein Layer enthält neben Standard höchstens {max} Beschriftungsklassen.
 A layer the model reads	Ein Layer, den das Modell liest
 A layout goes to a window of its own only in the desktop interface.	Ein Layout erhält nur in der Desktop-Oberfläche ein eigenes Fenster.
@@ -179,6 +180,8 @@ A named endpoint you can reuse. Keys are kept until RustGIS closes unless you ch
 A named endpoint you can reuse. Passwords and keys last for this session unless you choose to remember them on this computer; the connection itself never keeps them.	Ein benannter Endpunkt zur Wiederverwendung. Passwörter und Schlüssel gelten für diese Sitzung, sofern Sie sie nicht auf diesem Computer speichern; die Verbindung selbst speichert sie nie.
 A named endpoint you can reuse. Passwords last for this session unless you choose to remember them in this computer's password store.	Ein benannter Endpunkt, den Sie wiederverwenden können. Passwörter gelten für diese Sitzung, sofern Sie sie nicht im Passwortspeicher dieses Computers speichern.
 A new GeoPackage	Ein neues GeoPackage
+A new style of the layer, drawn as it is now	Ein neuer Stil des Layers, gezeichnet wie jetzt
+A new style of the layer, drawn as it is now. The style it had keeps how it looks.	Ein neuer Stil des Layers, gezeichnet wie jetzt. Der bisherige Stil bleibt, wie er ist.
 A new table in a GeoPackage	Eine neue Tabelle in einem GeoPackage
 a newer RustGIS saved them in a form this version can't read	ein neueres RustGIS hat sie in einer Form gespeichert, die diese Version nicht lesen kann
 A node cannot connect to itself.	Ein Knoten kann nicht mit sich selbst verbunden werden.
@@ -279,6 +282,8 @@ Activate Map	Karte aktivieren
 Active class	Aktive Klasse
 Adapt light to landforms	Licht an Landformen anpassen
 Add	Hinzufügen
+Add Layer Style	Layerstil hinzufügen
+Add, rename or remove the layer's styles	Stile des Layers hinzufügen, umbenennen oder entfernen
 Add\nData	Daten\nhinzufügen
 Add ({n})	Hinzufügen ({n})
 Add a bar chart of a layer's numeric field.	Ein Balkendiagramm eines numerischen Layer-Feldes hinzufügen.
@@ -1681,6 +1686,7 @@ Deep Learning\nTools	Deep-Learning-\nWerkzeuge
 Deep Learning Package	Deep-Learning-Paket
 Deep Learning Tools	Deep-Learning-Werkzeuge
 Default	Standard
+default	Standard
 Default (globe)	Standard (Globus)
 Default Border	Standardrahmen
 Default can't be removed. You can rename or hide it.	Standard kann nicht entfernt werden. Sie können die Klasse umbenennen oder ausblenden.
@@ -4863,6 +4869,7 @@ Remove an offline area.	Einen Offline-Bereich entfernen.
 Remove Bookmark	Lesezeichen entfernen
 Remove Column Breaks	Spaltenumbrüche entfernen
 Remove Connection	Verbindung entfernen
+Remove Current	Aktuellen entfernen
 Remove Data Source	Datenquelle entfernen
 Remove duplicates	Duplikate entfernen
 Remove every guide from this layout.	Alle Hilfslinien aus diesem Layout entfernen.
@@ -4917,10 +4924,12 @@ Rename	Umbenennen
 Rename Bookmark	Lesezeichen umbenennen
 Rename Column	Spalte umbenennen
 Rename Column…	Spalte umbenennen…
+Rename Current…	Aktuellen umbenennen…
 Rename Group	Gruppe umbenennen
 Rename it to save it: a connection has this name	Benennen Sie sie um, um sie zu speichern: Eine Verbindung hat bereits diesen Namen
 Rename Label Class	Beschriftungsklasse umbenennen
 Rename Layer	Layer umbenennen
+Rename Layer Style	Layerstil umbenennen
 Rename Layout	Layout umbenennen
 Rename Map	Karte umbenennen
 Rename Map Theme	Kartenthema umbenennen
@@ -5983,6 +5992,7 @@ style	Stil
 Style File…	Stildatei…
 Style Items	Stilelemente
 Style this layer as a QGIS layer style file (.qml) does	Diesen Layer wie eine QGIS-Layerstildatei (.qml) gestalten
+Style {n}	Stil {n}
 Style › Drawing	Stil › Zeichnen
 Styles	Stile
 Su	So
@@ -6344,6 +6354,7 @@ the layer	der Layer
 the layer being defined	des Layers, der definiert wird
 the layer Export Features was opened on is gone	der Layer, für den „Objekte exportieren“ geöffnet wurde, ist nicht mehr vorhanden
 The layer is no longer in the map; reopen the dialog for the intended layer.	Der Layer ist nicht mehr in der Karte; öffnen Sie den Dialog für den gewünschten Layer erneut.
+The layer is then drawn with its first other style	Der Layer wird dann mit seinem ersten anderen Stil gezeichnet
 The layer or archive is no longer in the project.	Der Layer oder das Archiv ist nicht mehr im Projekt.
 The layer or map changed, so the image point was dropped; pick it again	Der Layer oder die Karte hat sich geändert, daher wurde der Bildpunkt verworfen; wählen Sie ihn erneut
 the layer or tile layer	der Layer oder Kachel-Layer

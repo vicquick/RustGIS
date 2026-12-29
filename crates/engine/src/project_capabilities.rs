@@ -1076,6 +1076,7 @@ const COMMAND_CAPABILITIES: &[(&str, CommandCheck)] = &[
     (super::BLEND_ADD, command_blends_additively),
     (super::FEATURE_BLEND, command_blends_features),
     (super::MAP_THEME_STYLES, command_names_theme_styles),
+    (super::LAYER_STYLES, command_adds_layer_style),
     (super::LAYOUT_FRAME_THEME_EXPRESSIONS, command_names_frame_theme_expression),
 ];
 
@@ -2772,6 +2773,15 @@ fn command_names_theme_styles(id: &str, params: &Value) -> bool {
     match id {
         "map.theme.add" | "map.theme.update" => params.get("styles").is_some_and(|s| !s.is_null()),
         "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_names_theme_styles)),
+        _ => false,
+    }
+}
+
+/// A saved step that gives a layer a style of its own, which an older reader has no command for.
+fn command_adds_layer_style(id: &str, params: &Value) -> bool {
+    match id {
+        "layer.style.add" => true,
+        "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_adds_layer_style)),
         _ => false,
     }
 }
@@ -4952,7 +4962,11 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
     let mut empty_group_order = false;
     let mut themes = false;
     let mut theme_styles = false;
+    let mut layer_styles = false;
     for map in maps {
+        // A layer's named styles (QGIS's style manager): an older reader would save it with the one
+        // it is drawn with alone.
+        layer_styles |= map.layers.iter().any(|l| l.styles.is_some());
         // Map themes (#4887), which an older reader would save the map without.
         themes |= !map.themes.is_empty();
         theme_styles |= map.themes.iter().any(rustgis_map::MapTheme::names_styles);
@@ -5180,6 +5194,7 @@ fn map_capabilities<'a>(maps: impl IntoIterator<Item = &'a Map>) -> Vec<&'static
         (empty_group_order, super::EMPTY_GROUP_ORDER),
         (themes, super::MAP_THEMES),
         (theme_styles, super::MAP_THEME_STYLES),
+        (layer_styles, super::LAYER_STYLES),
     ]
     .into_iter()
     .filter_map(|(used, name)| used.then_some(name))
@@ -7257,6 +7272,7 @@ mod tests {
                 "map.theme.update",
                 json!({"name": "Day", "styles": [{"layer": 1, "style": null}]}),
             ),
+            (&[crate::project::LAYER_STYLES], "layer.style.add", json!({"layer": 1, "name": "Night"})),
             (&[crate::project::LAYOUT_FRAME_THEME_EXPRESSIONS], "layout.frameThemeExpression", json!({"frame": 1, "expression": "theme"})),
             (&[], "layout.frameThemeExpression", json!({"frame": 1, "expression": null})),
             (&[crate::project::MAP_THEMES], "map.theme.update", json!({"name": "Day", "styles": null})),

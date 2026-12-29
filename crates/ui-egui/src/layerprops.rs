@@ -29,6 +29,8 @@ pub fn show(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens) {
     let lit = layer_changed(ui, &l);
     drop_query_when_back(ui, &l);
     header(ui, &l, lit, t);
+    // Its named styles on every tab, as QGIS's Layer Properties keeps its Style button below all.
+    crate::layerstyles::row(app, ui, &l);
     ui.add_space(6.0);
     match topic(app, ui, &l, t) {
         Topic::General => general(app, ui, &l),

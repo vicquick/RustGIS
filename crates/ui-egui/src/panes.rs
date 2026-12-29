@@ -3137,6 +3137,8 @@ fn layer_menu(app: &mut RustGisApp, ui: &mut Ui, l: &Layer, reorder: bool) {
             ui.close();
         }
     });
+    // Its named styles, as in QGIS's layer menu.
+    crate::layerstyles::menu(app, ui, l);
     ui.separator();
     // F2 too (`keymap::DEFAULTS`).
     if ui.button(tl!("Rename…")).clicked() {
@@ -5918,6 +5920,11 @@ fn symbology(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens) {
     let numeric: Vec<String> = l.dataset.fields.iter().filter(|f| f.ty.is_numeric()).map(|f| f.name.clone()).collect();
     let all: Vec<String> = l.dataset.fields.iter().map(|f| f.name.clone()).collect();
     ui.label(egui::RichText::new(crate::i18n::shaped(&l.name)).font(semibold(14.0)));
+    // Its named styles, as QGIS's style manager keeps them (`layerstyles`), once it has more than
+    // one: the layer's menu adds the first.
+    if l.has_other_styles() {
+        crate::layerstyles::row(app, ui, &l);
+    }
     ui.add_space(6.0);
     ui.label(egui::RichText::new(tl!("Primary symbology")).size(11.5).color(t.text_dim));
     let kinds: Vec<(&str, &str)> = if g == GeometryType::Point {
@@ -10248,6 +10255,9 @@ mod relief_row {
 
 fn raster_symbology(app: &mut RustGisApp, ui: &mut Ui, l: &Layer, t: &Tokens) {
     ui.label(egui::RichText::new(crate::i18n::shaped(&l.name)).font(semibold(14.0)));
+    if l.has_other_styles() {
+        crate::layerstyles::row(app, ui, l);
+    }
     let Some(rl) = l.raster.clone() else { return };
     let Some(d) = rl.preview_ok("statistics for the pane").cloned() else {
         // Its pixels are on their way until they land, or fail (as Details says).

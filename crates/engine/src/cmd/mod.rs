@@ -47,6 +47,7 @@ pub mod layer;
 pub mod layer_copy;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod layer_picks;
+pub(crate) mod layer_styles;
 pub mod layout;
 mod missing_codes;
 pub mod navigate;
@@ -130,6 +131,7 @@ pub fn all() -> Vec<CommandSpec> {
     v.extend(group::commands());
     v.extend(layer_copy::commands());
     v.extend(symbology_copy::commands());
+    v.extend(layer_styles::commands());
     v.extend(raster::commands());
     v.extend(relief_presets::commands());
     v.extend(repair::commands());
