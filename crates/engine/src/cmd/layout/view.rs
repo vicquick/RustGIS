@@ -15,6 +15,8 @@ use crate::undo_memory::ReadRows;
 /// layers goes back to the session with [`Session::land_noted`].
 pub struct PageMaps {
     maps: Vec<Map>,
+    /// The project's styles, which the map themes its frames follow may name.
+    styles: Vec<crate::project::StyleItem>,
     /// The project and revision copied ([`Session::opened`] and [`Session::revision`]): every
     /// command, undo and redo moves them, and a copy made before gives nothing back.
     made: (u64, u64),
@@ -26,7 +28,12 @@ impl PageMaps {
     /// The maps of `copy`, a copy of the session made when it was at `made`
     /// ([`Session::opened`] and [`Session::revision`]), whose shared rows `retained` counts.
     pub(crate) fn of_copy(mut copy: Session, made: (u64, u64), retained: ReadRows) -> PageMaps {
-        PageMaps { maps: std::mem::take(&mut copy.project.maps), made, _retained: retained }
+        PageMaps {
+            maps: std::mem::take(&mut copy.project.maps),
+            styles: std::mem::take(&mut copy.project.styles),
+            made,
+            _retained: retained,
+        }
     }
 
     /// The copy's maps, for the page to draw on. What the reads on them note goes back with
@@ -38,7 +45,11 @@ impl PageMaps {
     /// `layout` as its page is drawn, and the copy's maps to draw it on: a frame that follows a map
     /// theme shows what the theme records ([`Layout::with_themes`]).
     pub fn for_page<'l>(&mut self, layout: &'l Layout) -> (Cow<'l, Layout>, &mut [Map]) {
-        let page = layout.with_themes(&mut self.maps).map_or(Cow::Borrowed(layout), Cow::Owned);
+        let styles = &self.styles;
+        let mut finish = |copy: &mut Map, theme: &rustgis_map::themes::MapTheme| {
+            crate::cmd::themes::style_copy(copy, theme, styles);
+        };
+        let page = layout.with_themes_finished(&mut self.maps, &mut finish).map_or(Cow::Borrowed(layout), Cow::Owned);
         (page, &mut self.maps)
     }
 
@@ -59,7 +70,7 @@ impl Session {
     pub fn page_maps(&self) -> PageMaps {
         let retained = self.undo_memory.readers().retain(crate::undo_memory::allocations(&self.project));
         let maps = self.project.maps.iter().map(Map::page_copy).collect();
-        PageMaps { maps, made: (self.opened, self.revision), _retained: retained }
+        PageMaps { maps, styles: self.project.styles.clone(), made: (self.opened, self.revision), _retained: retained }
     }
 
     /// Whether `copy` was made of the project as it is now: it can be drawn on again, and what
@@ -107,7 +118,11 @@ impl Session {
     /// after it, whatever became of it.
     pub fn on_page<R>(&mut self, layout: &Layout, draw: impl FnOnce(&Layout, &mut [Map]) -> R) -> R {
         let themed = Themed { own: self.project.maps.len(), layouts: Vec::new(), s: self };
-        let page = layout.with_themes(&mut themed.s.project.maps);
+        let project = &mut themed.s.project;
+        let mut finish = |copy: &mut Map, theme: &rustgis_map::themes::MapTheme| {
+            crate::cmd::themes::style_copy(copy, theme, &project.styles);
+        };
+        let page = layout.with_themes_finished(&mut project.maps, &mut finish);
         draw(page.as_ref().unwrap_or(layout), &mut themed.s.project.maps)
     }
 
@@ -115,15 +130,38 @@ impl Session {
     /// `draw` runs, those are as their pages are drawn. Any change `draw` makes to them goes.
     pub fn on_pages<R>(&mut self, drawn: &[usize], draw: impl FnOnce(&mut Session) -> R) -> R {
         let mut themed = Themed { own: self.project.maps.len(), layouts: Vec::new(), s: self };
+        let mut refused = std::collections::BTreeSet::new();
         for &li in drawn {
             let project = &mut themed.s.project;
-            if let Some(layout) = project.layouts.get_mut(li)
-                && let Some(page) = layout.with_themes(&mut project.maps)
+            let mut finish = |copy: &mut Map, theme: &rustgis_map::themes::MapTheme| {
+                refused.extend(crate::cmd::themes::style_copy(copy, theme, &project.styles));
+            };
+            if let Some(layout) = project.layouts.get(li)
+                && let Some(page) = layout.with_themes_finished(&mut project.maps, &mut finish)
+                && let Some(layout) = project.layouts.get_mut(li)
             {
                 themed.layouts.push((li, std::mem::replace(layout, page)));
             }
         }
+        crate::cmd::themes::say_copy_styles(themed.s, refused);
         draw(themed.s)
+    }
+
+    /// Turns the frames of layout `li`, a page [`Session::on_pages`] draws, whose map theme an
+    /// expression names to the one it names on the map series page stepped to
+    /// ([`Layout::follow_page_themes`]). Only within `on_pages`, whose copies these join.
+    pub(crate) fn follow_page_themes(&mut self, li: usize) {
+        let project = &mut self.project;
+        let mut refused = std::collections::BTreeSet::new();
+        let mut finish = |copy: &mut Map, theme: &rustgis_map::themes::MapTheme| {
+            refused.extend(crate::cmd::themes::style_copy(copy, theme, &project.styles));
+        };
+        if let Some(layout) = project.layouts.get_mut(li)
+            && !layout.frame_theme_expressions.is_empty()
+        {
+            layout.follow_page_themes(&mut project.maps, &mut finish);
+        }
+        crate::cmd::themes::say_copy_styles(self, refused);
     }
 
     /// Takes what the reads of `layers`, drawn on a copy of their map, noted in their sources to the

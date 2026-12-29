@@ -321,6 +321,7 @@ layout.close
 layout.duplicate name? layout? newName?
 layout.duplicateElement layout? element dx? dy?
 layout.export layout? path dpi? allPages? georeference? pdf?
+layout.frameThemeExpression layout? frame expression
 layout.frameZoom layout? element? frame? to? layer?
 layout.guides layout? x? y? clear?
 layout.import path? text?

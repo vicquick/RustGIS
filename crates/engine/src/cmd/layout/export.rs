@@ -350,6 +350,8 @@ pub(in crate::cmd::layout) fn layout_bytes_inner(
             if stepping {
                 let fit = series_step(s, &json!({"layout": li, "page": page}))?.1;
                 fits.add(*page, fit);
+                // A frame whose theme an expression names shows the one it names on this page.
+                s.follow_page_themes(li);
             }
             let layout = s.project.layouts.get(li).ok_or("no layout")?;
             let info = rustgis_render::layout::PageInfo {

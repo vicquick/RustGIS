@@ -136,6 +136,32 @@ fn put_styles(map: &mut Map, theme: &MapTheme, styles: &[StyleItem]) -> StylesPu
     done
 }
 
+/// Puts the styles `theme` names on `copy`, a copy of its map showing the theme on a layout's page
+/// ([`rustgis_map::layout::Layout::with_themes_finished`]): one that can't be put leaves its layer
+/// drawn as the map draws it, and is returned, with its layer and why.
+pub(crate) fn style_copy(copy: &mut Map, theme: &MapTheme, styles: &[StyleItem]) -> Vec<String> {
+    if !theme.names_styles() {
+        return Vec::new();
+    }
+    let mut put = put_styles(copy, theme, styles);
+    // The copy's labels are placed anew, as the map's would be.
+    if put.labels.take_relock() {
+        copy.label_lock = None;
+        copy.label_lock_line_anchors.clear();
+    }
+    put.refused
+}
+
+/// Says the styles of map themes [`style_copy`] couldn't put on the copies a page drew, each once.
+pub(crate) fn say_copy_styles(s: &mut Session, refused: std::collections::BTreeSet<String>) {
+    if refused.is_empty() {
+        return;
+    }
+    let text = "{n} style(s) of map themes not applied, their layers drawn as the map draws them: {styles}";
+    let args = [("n", refused.len().to_string().into()), ("styles", named(refused.into_iter().collect::<Vec<_>>()).into())];
+    s.notify_text(NoticeText::format(text, args), false);
+}
+
 /// Says what [`put_styles`] left out of the theme `name`, put on the map `mi`.
 fn say_styles(s: &mut Session, mi: usize, name: &str, mut put: StylesPut) {
     let Some(map) = s.project.maps.get_mut(mi) else { return };

@@ -763,6 +763,12 @@ pub struct Layout {
     pub elements: Vec<Element>,
     #[serde(default)]
     pub series: Option<MapSeries>,
+    /// Expressions naming the map theme a map frame follows on each page of the map series, by the
+    /// frame's id, read on the page's feature of the index layer: a blank or null name leaves the
+    /// page's frame showing the map as it is. A frame follows one of these or its own theme
+    /// (`ElementKind::MapFrame::theme`), not both.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub frame_theme_expressions: BTreeMap<u32, String>,
     #[serde(default, skip_serializing_if = "Guides::is_empty")]
     pub guides: Guides,
     /// Numbers its surrounds print (graticule, scale bar and colorbar labels, `{scale}`) take a
@@ -851,6 +857,7 @@ impl Layout {
             height,
             elements: Vec::new(),
             series: None,
+            frame_theme_expressions: BTreeMap::new(),
             guides: Guides::default(),
             decimal_comma: false,
             day_first_date: false,
@@ -956,6 +963,7 @@ impl Layout {
     pub fn remove(&mut self, id: u32) -> bool {
         let before = self.elements.len();
         self.elements.retain(|e| e.id != id && e.kind.frame() != Some(id));
+        self.frame_theme_expressions.remove(&id);
         for e in &mut self.elements {
             // An anchor to the frame goes; the element keeps the place its box was set at.
             if e.anchor.is_some_and(|a| a.frame == id) {
@@ -1595,7 +1603,20 @@ impl Layout {
             }
         }
         let series_adjusted = !series_removed && self.series != page.3;
-        let page_adjusted = series_adjusted || translucent || (self.width, self.height, &self.guides) != (page.0, page.1, &page.2);
+        // An expression belongs to a map frame the layout has. One beside the frame's own theme
+        // falls back to it, which is how a file with both was drawn.
+        let expressions = self.frame_theme_expressions.clone();
+        self.frame_theme_expressions.retain(|id, _| frames.contains(id));
+        for e in &mut self.elements {
+            if let (Some(expression), ElementKind::MapFrame { theme, .. }) = (self.frame_theme_expressions.get_mut(&e.id), &mut e.kind)
+                && let Some(theme) = theme.take()
+            {
+                *expression = format!("coalesce(nullif({}, ''), '{}')", expression.trim(), theme.replace('\'', "''"));
+            }
+        }
+        let themes_adjusted = self.frame_theme_expressions != expressions;
+        let page_adjusted =
+            series_adjusted || themes_adjusted || translucent || (self.width, self.height, &self.guides) != (page.0, page.1, &page.2);
         LayoutRepairs {
             elements_adjusted: adjusted,
             elements_cut: cut_count,
@@ -1628,7 +1649,9 @@ pub struct LayoutRepairs {
     pub elements_removed: usize,
     /// Of those removed, the elements beyond the 500.
     pub elements_over_limit: usize,
-    /// Whether the page size, guides, page colour or map series margin changed (0 or 1).
+    /// Whether the page size, guides, page colour or map series margin changed, or the theme
+    /// expressions of its map frames: one of a frame it doesn't have, or beside the frame's own
+    /// theme (0 or 1).
     pub page_adjusted: usize,
     /// Whether the map series was removed, its map frame missing (0 or 1).
     pub series_removed: usize,

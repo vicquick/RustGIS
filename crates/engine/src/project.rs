@@ -304,6 +304,7 @@ pub const CAPABILITIES: &[&str] = &[
     BLEND_ADD,
     FEATURE_BLEND,
     MAP_THEME_STYLES,
+    LAYOUT_FRAME_THEME_EXPRESSIONS,
 ];
 /// A layer whose features blend with each other (`Layer::feature_blend`, #2521): an older reader
 /// would draw them over one another and save the project again without it.
@@ -332,6 +333,10 @@ pub(crate) const MAP_THEMES: &str = "map-themes";
 /// The styles a map's themes name for its layers (`ThemeItem::style`): an older reader would save
 /// the themes without them.
 pub(crate) const MAP_THEME_STYLES: &str = "map-theme-styles";
+/// Expressions naming the map theme a layout's map frame follows on each map series page
+/// (`Layout::frame_theme_expressions`): an older reader would draw the frame as its map is and save
+/// the layout without them.
+pub(crate) const LAYOUT_FRAME_THEME_EXPRESSIONS: &str = "layout-frame-theme-expressions";
 /// An offline area keeping the versions that lost a sync or a Bring Back
 /// (`OfflineArea::conflicts`, #2468): an older reader would save it again without them.
 pub(crate) const FIELD_CONFLICTS: &str = "field-conflicts";

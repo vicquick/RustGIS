@@ -1076,6 +1076,7 @@ const COMMAND_CAPABILITIES: &[(&str, CommandCheck)] = &[
     (super::BLEND_ADD, command_blends_additively),
     (super::FEATURE_BLEND, command_blends_features),
     (super::MAP_THEME_STYLES, command_names_theme_styles),
+    (super::LAYOUT_FRAME_THEME_EXPRESSIONS, command_names_frame_theme_expression),
 ];
 
 /// A saved `layer.definitionQuery` targeting a standalone table via `"table"` (#4075): an older
@@ -2403,6 +2404,19 @@ fn command_themes_frames(id: &str, params: &Value) -> bool {
         "layout.addFrame" | "layout.update" => params.get("theme").is_some_and(|v| !v.is_null()),
         "layout.import" | "report.existingTemplate" => imported_layout_uses(id, params, &["\"theme\""], frame_theme_features),
         "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_themes_frames)),
+        _ => false,
+    }
+}
+
+/// A saved step that gives a map frame an expression naming its theme on each page, which an older
+/// reader has no command for, or adds a layout with one.
+fn command_names_frame_theme_expression(id: &str, params: &Value) -> bool {
+    match id {
+        "layout.frameThemeExpression" => params.get("expression").is_some_and(|v| !v.is_null()),
+        "layout.import" | "report.existingTemplate" => {
+            imported_layout(id, params, &["\"frame_theme_expressions\""]).is_some_and(|l| !l.frame_theme_expressions.is_empty())
+        }
+        "script.run" => params.get("script").and_then(Value::as_str).is_some_and(|s| script_uses(s, command_names_frame_theme_expression)),
         _ => false,
     }
 }
@@ -5430,6 +5444,7 @@ fn layout_capabilities(layouts: &[rustgis_map::layout::Layout]) -> Vec<&'static 
         (elements().any(bar_details), "layout-scale-bar-details"),
         (layouts.iter().any(|l| l.paper.is_some()), "layout-page-color"),
         (layouts.iter().any(|l| l.day_first_date), "layout-day-first-date"),
+        (layouts.iter().any(|l| !l.frame_theme_expressions.is_empty()), super::LAYOUT_FRAME_THEME_EXPRESSIONS),
         (elements().any(text_statistics), "layout-text-statistics"),
     ]
     .into_iter()
@@ -7242,6 +7257,8 @@ mod tests {
                 "map.theme.update",
                 json!({"name": "Day", "styles": [{"layer": 1, "style": null}]}),
             ),
+            (&[crate::project::LAYOUT_FRAME_THEME_EXPRESSIONS], "layout.frameThemeExpression", json!({"frame": 1, "expression": "theme"})),
+            (&[], "layout.frameThemeExpression", json!({"frame": 1, "expression": null})),
             (&[crate::project::MAP_THEMES], "map.theme.update", json!({"name": "Day", "styles": null})),
             (&[], "layout.update", json!({"element": 1, "clip": "rectangle"})),
             (&[], "layout.update", json!({"element": 1, "clip": " Rectangle "})),

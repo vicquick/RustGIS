@@ -703,6 +703,8 @@ fn update_element(s: &mut Session, p: &Value) -> CmdResult {
         // Null for none, though its map is gone.
         _ => p.get("theme").map(|_| None),
     };
+    // A theme of its own takes off an expression naming one on each page: a frame follows one.
+    let takes_expression_off = matches!(new_theme, Some(Some(_)));
     if gives(p, "color") && matches!(kind_now, Some(ElementKind::NorthArrow { .. })) {
         return Err(NORTH_ARROW_NO_COLOR.into());
     }
@@ -1789,6 +1791,9 @@ fn update_element(s: &mut Session, p: &Value) -> CmdResult {
     // it (#3457).
     if gives(p, "shape") || gives(p, "map") {
         super::frame::say_frame_shape(s, li, id);
+    }
+    if takes_expression_off && let Some(l) = s.project.layouts.get_mut(li) {
+        l.frame_theme_expressions.remove(&id);
     }
     if gives(p, "theme") {
         crate::cmd::themes::say_frame_theme(s, li, id);

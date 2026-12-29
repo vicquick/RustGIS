@@ -127,6 +127,7 @@ mod cube_web;
 #[path = "tests/plugin_summaries.rs"]
 mod plugin_summaries;
 
+mod frame_theme_pages;
 #[path = "tests/heat_map.rs"]
 mod heat_map;
 mod inverted_polygons;

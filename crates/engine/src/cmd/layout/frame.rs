@@ -160,6 +160,51 @@ pub(in crate::cmd::layout) fn frame_of(l: &Layout, p: &Value) -> Result<u32, Str
     }
 }
 
+/// Most characters a frame's theme expression takes.
+const MAX_THEME_EXPRESSION: usize = 2000;
+
+/// Gives a map frame an expression naming the map theme it follows on each map series page, read
+/// on the page's feature of the index layer, or takes it off. A frame follows one theme: the
+/// expression takes off its own (`layout.update`'s `theme`), which in turn takes off the
+/// expression.
+pub(in crate::cmd::layout) fn frame_theme_expression(s: &mut Session, p: &Value) -> CmdResult {
+    let li = index(s, p)?;
+    let l = s.project.layouts.get(li).ok_or("no layout")?;
+    if p.get("frame").is_none_or(Value::is_null) {
+        return Err("frame is required".into());
+    }
+    let frame = frame_of(l, p)?;
+    let expression = match p.get("expression") {
+        None => return Err("expression is required: text, or null for none".into()),
+        Some(Value::Null) => None,
+        Some(Value::String(text)) if text.trim().is_empty() => None,
+        Some(Value::String(text)) => {
+            if text.chars().count() > MAX_THEME_EXPRESSION {
+                return Err(format!("expression takes at most {MAX_THEME_EXPRESSION} characters"));
+            }
+            // Read on the index layer now when the layout has a series, so a mistake is said here.
+            if let Ok(Some((index, _))) = l.series_index(&s.project.maps) {
+                rustgis_data::query::parse(text, &index.dataset).map_err(|why| format!("expression: {why}"))?;
+            }
+            Some(text.trim().to_string())
+        }
+        Some(_) => return Err("expression is text, or null for none".into()),
+    };
+    let l = s.project.layouts.get_mut(li).ok_or("no layout")?;
+    match &expression {
+        Some(text) => {
+            l.frame_theme_expressions.insert(frame, text.clone());
+            if let Some(ElementKind::MapFrame { theme, .. }) = l.element_mut(frame).map(|e| &mut e.kind) {
+                *theme = None;
+            }
+        }
+        None => {
+            l.frame_theme_expressions.remove(&frame);
+        }
+    }
+    Ok(json!({"frame": frame, "expression": expression}))
+}
+
 pub(in crate::cmd::layout) const ONLY_GRID_LABEL_SIZE: &str = "only grids take labelSize (a map frame's in its \"grid\" options)";
 
 /// What a change of grid type in `p` cleared of `base`'s steps (#4067), for a notice with its loss

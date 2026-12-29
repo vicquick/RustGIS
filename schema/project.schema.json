@@ -1615,7 +1615,9 @@
           "layout-picture-clip",
           "blend-add",
           "feature-blend",
-          "map-theme-styles"
+          "map-theme-styles",
+          "map-theme-styles",
+          "layout-frame-theme-expressions"
         ],
         "type": "string"
       },
@@ -1901,7 +1903,9 @@
     "layout-picture-clip",
     "blend-add",
     "feature-blend",
-    "map-theme-styles"
+    "map-theme-styles",
+    "map-theme-styles",
+    "layout-frame-theme-expressions"
   ],
   "x-rustgis-reads-format": 2,
   "x-rustgis-writes-format": 2
