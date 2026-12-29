@@ -84,6 +84,7 @@ const DIALOGS: &[&str] = &[
     "goToXY",
     "createPointXY",
     "bookmark",
+    "mapTheme",
     "addField",
     "calculateField",
     "calculateGeometry",
@@ -253,6 +254,19 @@ fn surfaces() -> Vec<Surface> {
             None => Surface::new(format!("dialog {name}"), commands, move |a, _| a.dialogs.open == Some(*name)),
         });
     }
+    // Opened on a layout's map frame. The ribbon is collapsed so the layout's tab, whose menu is
+    // tried too, is clear of the dialog, and there is no series: Select By Attributes, above, has
+    // the same buttons with fields.
+    all.push(Surface::new(
+        "dialog themeExpression",
+        vec![
+            ("layout.new", json!({"name": "Sheet"})),
+            ("layout.frameThemeExpression", json!({"frame": "Map Frame", "expression": "theme"})),
+            ("ui.ribbon", json!({"minimized": true})),
+            ("ui.dialog", json!({"name": "themeExpression", "frame": "Map Frame"})),
+        ],
+        |a, _| a.dialogs.open == Some("themeExpression"),
+    ));
     // The STAC Index menu's Custom formula dialog, a window of its own, open for a listed item with bands.
     all.push(
         Surface::new("stac custom formula", vec![], |_, ctx| {

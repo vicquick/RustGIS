@@ -380,6 +380,7 @@ Add Keyframe	キーフレームの追加
 Add Label Class	ラベル クラスの追加
 Add Layer File	レイヤー ファイルの追加
 Add Layer from URL	URL からレイヤーを追加
+Add Map Theme	マップ テーマの追加
 Add Mark	マークの追加
 Add more with plugins:	プラグインでさらに追加:
 Add Open Data	オープン データの追加
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	ブラウザーでは、[デー
 Add the item's bands as one image, for the part of the map in view	アイテムのバンドを 1 つの画像として、表示中のマップ範囲に追加します
 Add the key of a layer coloured by two variables: a grid of its class colours.	2 つの変数で色分けしたレイヤーの凡例 (クラスの色のグリッド) を追加します。
 Add The National Map Service	The National Map サービスの追加
+Add Theme…	テーマの追加…
 Add this asset to the map	このアセットをマップに追加
 Add this GeoTIFF to the map	この GeoTIFF をマップに追加
 Add this index for the part of the map in view, and remember the formula	表示範囲の地図にこの指数を追加し、数式を記憶する
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	円の寸法を編集
 Edit Connection	接続の編集
 Edit Connection…	接続の編集…
 Edit Description	説明の編集
+Edit Expression…	式を編集…
 Edit GeoPackage Table	GeoPackage テーブルの編集
 Edit GeoPackage Table…	GeoPackage テーブルの編集…
 Edit Graphic	グラフィックの編集
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	2 つのポリゴン レイヤーのうち一方のみが覆う部分を、そのレイヤーの属性とともに保持します。
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	トークンをシステムの資格情報ストアに保持し、RustGIS の次回起動時にも使えるようにします。チェックを外すと、以前に保存したトークンは別のトークンの保存時に削除されます。
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	ユーザー名とパスワードをシステムの資格情報ストアに保持し、RustGIS の次回起動時に自動でサインインします。2 要素認証のアカウントには使用できません。オフにすると、以前に保存したサインインはサインイン時に削除されます。
+Keeps which layers the map shows now under this name.	マップに現在表示されているレイヤーをこの名前で保存します。
 Kept in the order you give them, with ▲ and ▼	▲ と ▼ で指定した順序を保持します
 Kernel Density	カーネル密度
 Kernel Type	カーネルの種類
@@ -3472,6 +3476,7 @@ Map Extent	マップ範囲
 Map extent	マップ範囲
 Map File	マップ ファイル
 Map Frame	マップ フレーム
+Map Frame Theme	マップ フレームのテーマ
 Map Frames	マップ フレーム
 Map frames per second (live while the map moves)	マップの 1 秒あたりのフレーム数 (マップの移動中にリアルタイム表示)
 Map graticule	マップの経緯線
@@ -3488,6 +3493,7 @@ Map series page name	マップ シリーズ ページ名
 Map style (JSON)	マップ スタイル (JSON)
 Map Surrounds	マップ整飾
 Map theme	マップ テーマ
+Map theme: {name}	マップ テーマ: {name}
 Map Themes	マップ テーマ
 Map Thumbnail	マップのサムネイル
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	ここから追加したマップ タイル レイヤー (WMS、WMTS、OGC API マップ タイル、マップ サービス) は、このポリゴン レイヤーの図形の内側にのみ描画されます。その他のレイヤー (フィーチャ、カバレッジ、スタイル、ベクター タイル) はマスクできません: マスクを選択している間は追加できません。
@@ -3717,6 +3723,7 @@ Name the offline area.	オフライン エリアに名前を付けてくださ�
 name the plugin whose panel to open: {"id": plugin id}	パネルを開くプラグインを指定してください: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	名前には name という名前のテキスト フィールドを使用します。選択したレイヤーにそのフィールドがない場合は空白のままにしてください。
 Names keep up to 200 characters.	名前は最大 200 文字まで保持されます。
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	マップ シリーズの各ページのテーマ名を、そのページのフィーチャから求めます (テーマ名のフィールドなど)。名前が得られない場合は、マップをそのまま表示します。
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	一致するレイヤーはありません
 No layers match your search.	検索に一致するレイヤーがありません。
 No legend at this scale.	この縮尺では凡例がありません。
 No map graticule	マップの経緯線なし
+No map themes yet	マップ テーマはまだありません
 No mask	マスクなし
 No matches	一致なし
 no model '{name}'	モデル「{name}」がありません
@@ -4858,6 +4866,7 @@ Remove Connection	接続の削除
 Remove Data Source	データ ソースの削除
 Remove duplicates	重複を削除
 Remove every guide from this layout.	このレイアウトからすべてのガイドを削除します。
+Remove expression	式を削除
 Remove Extent Indicator	範囲インジケーターの削除
 Remove Folder	フォルダーの削除
 Remove From Current Selection	現在の選択から除外
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	最後のキーフレームを削除します。
 Remove the layer from the map.	マップからレイヤーを削除します。
 Remove the strokes and draw the symbol's line alone	ストロークを削除し、シンボルのラインのみを描画します
 Remove Them	削除する
+Remove Theme	テーマの削除
 Remove this chart	このグラフを削除
 Remove this class's own strokes and draw it with the layer's	このクラス独自のストロークを削除し、レイヤーのストロークで描画します
 Remove This Row from Selection	この行を選択から除外
@@ -4936,6 +4946,7 @@ Replace (Enter)	置換 (Enter)
 Replace All	すべて置換
 Replace All would make the script larger than 1 MB: nothing was replaced	すべて置換するとスクリプトが 1 MB を超えます: 何も置換されませんでした
 Replace every match (one step of Undo)	すべての一致を置換 (元に戻すは 1 ステップ)
+Replace Theme	テーマの置換
 Replace Web Layer	Web レイヤーの置換
 Replaced the saved formula {name}	保存済みの数式 {name} を置き換えました
 Replacement	置換先
@@ -5017,6 +5028,7 @@ Right half	右半分
 Right-click a source to add it here	ソースを右クリックしてここに追加
 Right-click for more	右クリックでその他の操作
 Right-click to copy a link address	右クリックでリンク アドレスをコピー
+Right-click to remove the expression.	右クリックで式を削除します。
 Rightarrow	Rightarrow
 Ring	リング
 Ring color	リングの色
@@ -5484,6 +5496,7 @@ Set Domain	ドメインの設定
 Set Filter	フィルターの設定
 Set Geometry	ジオメトリの設定
 Set how far past the line's ends	線の端からはみ出す長さを設定
+Set Map theme to (none) to use an expression	式を使うには [マップ テーマ] を (なし) にします
 Set Map Tool	マップ ツールの設定
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	式からフィーチャごとに設定します。例: "pop" / 1e5 や CASE WHEN … END。色は '#RRGGBB' 形式。空の場合: シンボル自体の値。
 Set Scale	縮尺の設定
@@ -6342,6 +6355,7 @@ The layer's fills	レイヤーの塗りつぶし
 The layer's pixels aren't read yet	レイヤーのピクセルはまだ読み込まれていません
 the layer's projected system, else degrees	レイヤーの投影座標系。それ以外は度
 The layer's strokes	レイヤーのストローク
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	マップの表示に関係なく、このフレームに表示するレイヤーです。テーマはレイヤー ウィンドウ上部の目のボタンで作成します。
 The layout is no longer in the project; reopen the dialog for the intended layout.	レイアウトはプロジェクトに存在しなくなりました。目的のレイアウトでダイアログを開き直してください。
 The layout the picture was for is no longer open: choose the picture again.	画像の追加先のレイアウトはもう開いていません: 画像をもう一度選択してください。
 The legend couldn't be loaded.	凡例を読み込めませんでした。
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	そのために追加され
 The {n} selected rows	選択された {n} 行
 The {n} waiting after it were left too	その後に待機していた {n} 件も中止されました
 Theme	テーマ
+Theme per page (expression)	ページごとのテーマ (式)
 Theme {name} loaded and kept at {path}	テーマ {name} を読み込み、{path} に保存しました
+Theme {n}	テーマ {n}
 there are no unsaved changes to restore	復元する未保存の変更はありません
+There is already a map theme named {name}. To change it, choose Replace Theme.	{name} という名前のマップ テーマは既にあります。変更するには「テーマの置換」を選択してください。
 There is no cache folder to keep the installer in.	インストーラーを保持するキャッシュ フォルダーがありません。
 There is no expression defined.	式が定義されていません。
 There is no folder for JupyterLab's settings	JupyterLab の設定を保存するフォルダーがありません
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	このマップにはまだ
 This map is in a window of its own	このマップは専用のウィンドウで表示されています
 This map's thumbnail, from an image.	画像から作成するこのマップのサムネイル。
 This map's thumbnail, from the view.	ビューから作成するこのマップのサムネイル。
+This page: empty → map as it is	このページ: 空 → マップをそのまま表示
+This page: {theme}	このページ: {theme}
 This platform does not report the system theme	このプラットフォームはシステムのテーマを報告しません
 This plugin can:	このプラグインでできること:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	このプラグインは RustGIS のサンドボックスの外で、コンピューター上のプログラムとして実行されます。ファイルの読み取りや変更、ネットワークの使用、他のプログラムの実行など、あなたができることは何でもできます。作者を信頼できる場合にのみインストールしてください。
@@ -7205,6 +7224,7 @@ Use theme color	テーマの色を使用
 Use value	固定値を使用
 Use {code}	{code} を使用
 Use {zone}	{zone} を使用
+Used once the layout has a map series.	レイアウトにマップ シリーズがあるときに使用されます。
 User	ユーザー
 Username	ユーザー名
 Username and password	ユーザー名とパスワード
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (日付付きタイル)
 {name} (download)	{name} (ダウンロード)
 {name} (downloading…)	{name} (ダウンロード中…)
+{name} (not found)	{name} (見つかりません)
 {name} (not in the layer)	{name} (レイヤーにありません)
 {name} (not in the map)	{name} (マップにありません)
 {name} (not installed)	{name} (未インストール)

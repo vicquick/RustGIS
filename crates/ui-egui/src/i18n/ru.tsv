@@ -380,6 +380,7 @@ Add Keyframe	Добавить ключевой кадр
 Add Label Class	Добавить класс подписей
 Add Layer File	Добавить файл слоя
 Add Layer from URL	Добавить слой по URL
+Add Map Theme	Добавить тему карты
 Add Mark	Добавить знак
 Add more with plugins:	Больше можно добавить с помощью модулей:
 Add Open Data	Добавить открытые данные
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	Добавьте файл сн�
 Add the item's bands as one image, for the part of the map in view	Добавить каналы элемента одним изображением для видимой части карты
 Add the key of a layer coloured by two variables: a grid of its class colours.	Добавить легенду слоя, раскрашенного по двум переменным: сетку цветов его классов.
 Add The National Map Service	Добавить сервис The National Map
+Add Theme…	Добавить тему…
 Add this asset to the map	Добавить этот ресурс на карту
 Add this GeoTIFF to the map	Добавить этот GeoTIFF на карту
 Add this index for the part of the map in view, and remember the formula	Добавить этот индекс для видимой части карты и запомнить формулу
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Изменить размеры круга
 Edit Connection	Изменить подключение
 Edit Connection…	Изменить подключение…
 Edit Description	Изменить описание
+Edit Expression…	Изменить выражение…
 Edit GeoPackage Table	Редактировать таблицу GeoPackage
 Edit GeoPackage Table…	Редактировать таблицу GeoPackage…
 Edit Graphic	Изменить графику
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	Сохраняет части двух полигональных слоёв, покрытые только одним из них, с атрибутами этого слоя.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Хранит токен в системном хранилище учётных данных, чтобы он был доступен при следующем запуске RustGIS. Если флажок снят, ранее запомненный токен удаляется при сохранении другого.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Хранит имя пользователя и пароль в системном хранилище учётных данных, чтобы RustGIS входил сам при следующем запуске. Не для учётной записи с двухфакторной аутентификацией. Если флажок снят, ранее запомненный вход удаляется при входе.
+Keeps which layers the map shows now under this name.	Сохраняет под этим именем, какие слои карта показывает сейчас.
 Kept in the order you give them, with ▲ and ▼	В заданном вами порядке, с помощью ▲ и ▼
 Kernel Density	Плотность ядра
 Kernel Type	Тип ядра
@@ -3472,6 +3476,7 @@ Map Extent	Экстент карты
 Map extent	Охват карты
 Map File	Файл карты
 Map Frame	Фрейм карты
+Map Frame Theme	Тема фрейма карты
 Map Frames	Фреймы карты
 Map frames per second (live while the map moves)	Кадров в секунду на карте (в реальном времени при движении карты)
 Map graticule	Сетка координат карты
@@ -3488,6 +3493,7 @@ Map series page name	Имя страницы серии карт
 Map style (JSON)	Стиль карты (JSON)
 Map Surrounds	Элементы оформления карты
 Map theme	Тема карты
+Map theme: {name}	Тема карты: {name}
 Map Themes	Темы карты
 Map Thumbnail	Эскиз карты
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Слои тайлов карты, добавленные отсюда (WMS, WMTS, тайлы карт OGC API, картографические сервисы), отображаются только внутри фигур этого полигонального слоя. Другие слои (объекты, покрытия, стили, векторные тайлы) маскировать нельзя: пока выбрана маска, они отклоняются.
@@ -3717,6 +3723,7 @@ Name the offline area.	Назовите офлайн-область.
 name the plugin whose panel to open: {"id": plugin id}	укажите модуль, панель которого нужно открыть: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	Имя берётся из текстового поля name. Оставьте пустым, если в выбранном слое нет такого поля.
 Names keep up to 200 characters.	Имена сохраняются до 200 символов.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Задаёт тему каждой страницы серии карт по объекту страницы: например, поле с именами тем. Если имени нет, фрейм показывает карту как есть.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Нет подходящих слоёв
 No layers match your search.	Нет слоёв, соответствующих поиску.
 No legend at this scale.	Нет легенды в этом масштабе.
 No map graticule	Без сетки координат карты
+No map themes yet	Тем карты пока нет
 No mask	Без маски
 No matches	Нет совпадений
 no model '{name}'	нет модели «{name}»
@@ -4858,6 +4866,7 @@ Remove Connection	Удалить соединение
 Remove Data Source	Удалить источник данных
 Remove duplicates	Удалить дубликаты
 Remove every guide from this layout.	Удалить все направляющие из этого макета.
+Remove expression	Удалить выражение
 Remove Extent Indicator	Удалить индикатор экстента
 Remove Folder	Удалить папку
 Remove From Current Selection	Удалить из текущей выборки
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Удалить последний ключевой к�
 Remove the layer from the map.	Удалить слой с карты.
 Remove the strokes and draw the symbol's line alone	Удалить обводки и рисовать только линию символа
 Remove Them	Удалить их
+Remove Theme	Удалить тему
 Remove this chart	Удалить эту диаграмму
 Remove this class's own strokes and draw it with the layer's	Удалить собственные обводки этого класса и отрисовывать его обводками слоя
 Remove This Row from Selection	Удалить эту строку из выборки
@@ -4936,6 +4946,7 @@ Replace (Enter)	Заменить (Enter)
 Replace All	Заменить все
 Replace All would make the script larger than 1 MB: nothing was replaced	«Заменить все» сделает скрипт больше 1 MB: ничего не заменено
 Replace every match (one step of Undo)	Заменить все совпадения (один шаг отмены)
+Replace Theme	Заменить тему
 Replace Web Layer	Заменить веб-слой
 Replaced the saved formula {name}	Сохранённая формула {name} заменена
 Replacement	Замена
@@ -5017,6 +5028,7 @@ Right half	Правая половина
 Right-click a source to add it here	Щёлкните источник правой кнопкой, чтобы добавить его сюда
 Right-click for more	Правый щелчок — другие действия
 Right-click to copy a link address	Щёлкните правой кнопкой, чтобы скопировать адрес ссылки
+Right-click to remove the expression.	Щёлкните правой кнопкой, чтобы удалить выражение.
 Rightarrow	Rightarrow
 Ring	Кольцо
 Ring color	Цвет кольца
@@ -5484,6 +5496,7 @@ Set Domain	Задать домен
 Set Filter	Задать фильтр
 Set Geometry	Задать геометрию
 Set how far past the line's ends	Задать выход за концы линии
+Set Map theme to (none) to use an expression	Чтобы использовать выражение, выберите для темы карты (нет)
 Set Map Tool	Выбрать инструмент карты
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Задаётся для каждого объекта выражением, например "pop" / 1e5 или CASE WHEN … END; цвета как '#RRGGBB'. Пусто: собственное значение символа.
 Set Scale	Задать масштаб
@@ -6342,6 +6355,7 @@ The layer's fills	Заливки слоя
 The layer's pixels aren't read yet	Пиксели слоя ещё не прочитаны
 the layer's projected system, else degrees	проекционная система слоя, иначе градусы
 The layer's strokes	Обводки слоя
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Слои, которые показывает этот фрейм, что бы ни показывала карта. Темы создаются кнопкой с глазом вверху панели «Слои».
 The layout is no longer in the project; reopen the dialog for the intended layout.	Макета больше нет в проекте; снова откройте диалог для нужного макета.
 The layout the picture was for is no longer open: choose the picture again.	Макет, для которого предназначалось изображение, больше не открыт: выберите изображение снова.
 The legend couldn't be loaded.	Не удалось загрузить легенду.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	Добавленное дл
 The {n} selected rows	Выбранные строки ({n})
 The {n} waiting after it were left too	Ожидавшие после него задачи ({n}) тоже отменены
 Theme	Тема
+Theme per page (expression)	Тема для страницы (выражение)
 Theme {name} loaded and kept at {path}	Тема {name} загружена и сохранена в {path}
+Theme {n}	Тема {n}
 there are no unsaved changes to restore	нет несохранённых изменений для восстановления
+There is already a map theme named {name}. To change it, choose Replace Theme.	Тема карты с именем {name} уже есть. Чтобы изменить её, выберите «Заменить тему».
 There is no cache folder to keep the installer in.	Нет папки кэша для хранения установщика.
 There is no expression defined.	Выражение не задано.
 There is no folder for JupyterLab's settings	Нет папки для настроек JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	На этой карте п
 This map is in a window of its own	Эта карта открыта в отдельном окне
 This map's thumbnail, from an image.	Эскиз этой карты из изображения.
 This map's thumbnail, from the view.	Эскиз этой карты из вида.
+This page: empty → map as it is	Эта страница: пусто → карта как есть
+This page: {theme}	Эта страница: {theme}
 This platform does not report the system theme	Эта платформа не сообщает системную тему
 This plugin can:	Этот модуль может:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Этот модуль работает как программа на вашем компьютере, вне песочницы RustGIS. Он может всё, что можете вы: читать и изменять ваши файлы, использовать сеть и запускать другие программы. Устанавливайте его, только если доверяете автору.
@@ -7205,6 +7224,7 @@ Use theme color	Использовать цвет темы
 Use value	Использовать значение
 Use {code}	Использовать {code}
 Use {zone}	Использовать {zone}
+Used once the layout has a map series.	Используется, когда у макета есть серия карт.
 User	Пользователь
 Username	Имя пользователя
 Username and password	Имя пользователя и пароль
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (тайлы с датами)
 {name} (download)	{name} (скачать)
 {name} (downloading…)	{name} (скачивается…)
+{name} (not found)	{name} (не найдена)
 {name} (not in the layer)	{name} (нет в слое)
 {name} (not in the map)	{name} (нет на карте)
 {name} (not installed)	{name} (не установлено)

@@ -380,6 +380,7 @@ Add Keyframe	ເພີ່ມຄີເຟຣມ
 Add Label Class	ເພີ່ມຊັ້ນປ້າຍກຳກັບ
 Add Layer File	ເພີ່ມໄຟລ໌ຊັ້ນຂໍ້ມູນ
 Add Layer from URL	ເພີ່ມຊັ້ນຂໍ້ມູນຈາກ URL
+Add Map Theme	ເພີ່ມຊຸດສະແດງແຜນທີ່
 Add Mark	ເພີ່ມເຄື່ອງໝາຍ
 Add more with plugins:	ເພີ່ມເຕີມດ້ວຍປລັກອິນ:
 Add Open Data	ເພີ່ມຂໍ້ມູນເປີດ (Open Data)
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	ເພີ່ມໄຟລ໌ອ�
 Add the item's bands as one image, for the part of the map in view	ເພີ່ມແຖບຄື້ນຂອງລາຍການເປັນຮູບພາບດຽວ, ສຳລັບສ່ວນຂອງແຜນທີ່ທີ່ຢູ່ໃນມຸມມອງ
 Add the key of a layer coloured by two variables: a grid of its class colours.	ເພີ່ມຄຳອະທິບາຍຂອງຊັ້ນຂໍ້ມູນທີ່ໃສ່ສີຕາມສອງຕົວປ່ຽນ: ຕາໜ່າງຂອງສີຄລາສ.
 Add The National Map Service	ເພີ່ມບໍລິການ The National Map
+Add Theme…	ເພີ່ມຊຸດສະແດງ…
 Add this asset to the map	ເພີ່ມແຫຼ່ງຂໍ້ມູນນີ້ໃສ່ແຜນທີ່
 Add this GeoTIFF to the map	ເພີ່ມ GeoTIFF ນີ້ໃສ່ແຜນທີ່
 Add this index for the part of the map in view, and remember the formula	ເພີ່ມດັດຊະນີນີ້ສຳລັບສ່ວນຂອງແຜນທີ່ທີ່ເບິ່ງຢູ່, ແລະຈື່ສູດໄວ້
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	ແກ້ໄຂຂະໜາດວົງມົນ
 Edit Connection	ແກ້ໄຂການເຊື່ອມຕໍ່
 Edit Connection…	ແກ້ໄຂການເຊື່ອມຕໍ່…
 Edit Description	ແກ້ໄຂຄຳອະທິບາຍ
+Edit Expression…	ແກ້ໄຂນິພົດ…
 Edit GeoPackage Table	ແກ້ໄຂຕາຕະລາງ GeoPackage
 Edit GeoPackage Table…	ແກ້ໄຂຕາຕະລາງ GeoPackage…
 Edit Graphic	ແກ້ໄຂກຣາຟິກ
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	ຮັກສາພາກສ່ວນຂອງສອງຊັ້ນຂໍ້ມູນຮູບຫຼາຍແຈທີ່ມີພຽງຊັ້ນດຽວກວມເອົາ ພ້ອມກັບຄຸນລັກສະນະຂອງຊັ້ນຂໍ້ມູນນັ້ນ.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	ເກັບໂທເຄັນໄວ້ໃນບ່ອນເກັບຂໍ້ມູນປະຈຳຕົວຂອງລະບົບ ເພື່ອໃຫ້ພ້ອມໃຊ້ເມື່ອ RustGIS ເລີ່ມຕົ້ນໃໝ່. ຖ້າບໍ່ເລືອກ, ໂທເຄັນທີ່ຈື່ໄວ້ກ່ອນໜ້າຈະຖືກລຶບອອກເມື່ອທ່ານບັນທຶກອັນໃໝ່.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	ເກັບຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານໄວ້ໃນບ່ອນເກັບຂໍ້ມູນປະຈຳຕົວຂອງລະບົບ, ເພື່ອໃຫ້ RustGIS ເຂົ້າສູ່ລະບົບເອງເມື່ອເລີ່ມອີກຄັ້ງ. ບໍ່ແມ່ນສຳລັບບັນຊີທີ່ມີການຢືນຢັນຕົວຕົນສອງຂັ້ນຕອນ. ຖ້າບໍ່ໝາຍ, ການເຂົ້າສູ່ລະບົບທີ່ຈົດຈຳໄວ້ກ່ອນຈະຖືກລຶບເມື່ອທ່ານເຂົ້າສູ່ລະບົບ.
+Keeps which layers the map shows now under this name.	ເກັບຊັ້ນຂໍ້ມູນທີ່ແຜນທີ່ສະແດງຢູ່ດຽວນີ້ໄວ້ໃນຊື່ນີ້.
 Kept in the order you give them, with ▲ and ▼	ຄົງໄວ້ຕາມລຳດັບທີ່ທ່ານກຳນົດ, ດ້ວຍ ▲ ແລະ ▼
 Kernel Density	ຄວາມໜາແໜ້ນເຄີເນວ
 Kernel Type	ປະເພດເຄີເນວ
@@ -3472,6 +3476,7 @@ Map Extent	ຂອບເຂດແຜນທີ່
 Map extent	ຂອບເຂດແຜນທີ່
 Map File	ໄຟລ໌ແຜນທີ່
 Map Frame	ກອບແຜນທີ່
+Map Frame Theme	ຊຸດສະແດງຂອງກອບແຜນທີ່
 Map Frames	ກອບແຜນທີ່
 Map frames per second (live while the map moves)	ເຟຣມຕໍ່ວິນາທີຂອງແຜນທີ່ (ສະແດງສົດຂະນະແຜນທີ່ເຄື່ອນໄຫວ)
 Map graticule	ເສັ້ນຕາໜ່າງພິກັດແຜນທີ່
@@ -3488,6 +3493,7 @@ Map series page name	ຊື່ໜ້າຊຸດແຜນທີ່
 Map style (JSON)	ຮູບແບບແຜນທີ່ (JSON)
 Map Surrounds	ອົງປະກອບປະກອບແຜນທີ່
 Map theme	ຊຸດການສະແດງແຜນທີ່
+Map theme: {name}	ຊຸດສະແດງແຜນທີ່: {name}
 Map Themes	ຊຸດການສະແດງແຜນທີ່
 Map Thumbnail	ຮູບຫຍໍ້ແຜນທີ່
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	ຊັ້ນຂໍ້ມູນໄທລ໌ແຜນທີ່ທີ່ເພີ່ມຈາກບ່ອນນີ້ (WMS, WMTS, ໄທລ໌ແຜນທີ່ OGC API, ບໍລິການແຜນທີ່) ຈະຖືກແຕ້ມສະເພາະພາຍໃນຮູບຮ່າງຂອງຊັ້ນຂໍ້ມູນຮູບຫຼາຍແຈນີ້ເທົ່ານັ້ນ. ຊັ້ນຂໍ້ມູນອື່ນ (ຟີເຈີ, ຂໍ້ມູນປົກຄຸມ, ສະໄຕລ໌, ເວັກເຕີໄທລ໌) ບໍ່ສາມາດໃຊ້ໜ້າກາກໄດ້: ພວກມັນຈະຖືກປະຕິເສດໃນຂະນະທີ່ເລືອກໜ້າກາກໄວ້.
@@ -3717,6 +3723,7 @@ Name the offline area.	ຕັ້ງຊື່ພື້ນທີ່ອອບລາ
 name the plugin whose panel to open: {"id": plugin id}	ລະບຸຊື່ປລັກອິນທີ່ຕ້ອງການເປີດແຜງ: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	ຊື່ໃຊ້ຟິວຂໍ້ຄວາມທີ່ມີຊື່ name. ປ່ອຍຫວ່າງໄວ້ຖ້າຊັ້ນຂໍ້ມູນທີ່ເລືອກບໍ່ມີຟິວດັ່ງກ່າວ.
 Names keep up to 200 characters.	ຊື່ເກັບໄດ້ເຖິງ 200 ຕົວອັກສອນ.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	ກຳນົດຊຸດສະແດງຂອງແຕ່ລະໜ້າໃນຊຸດແຜນທີ່ ໂດຍອ່ານຈາກຟີເຈີຂອງໜ້ານັ້ນ: ຕົວຢ່າງ ຟິວທີ່ເກັບຊື່ຊຸດສະແດງ. ຖ້າບໍ່ໄດ້ຊື່, ກອບຈະສະແດງແຜນທີ່ຕາມທີ່ເປັນຢູ່.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	ບໍ່ມີຊັ້ນຂໍ້ມູນທີ່ກົງ�
 No layers match your search.	ບໍ່ມີຊັ້ນຂໍ້ມູນທີ່ກົງກັບການຄົ້ນຫາຂອງທ່ານ.
 No legend at this scale.	ບໍ່ມີຄຳອະທິບາຍສັນຍະລັກໃນມາດຕາສ່ວນນີ້.
 No map graticule	ບໍ່ມີເສັ້ນຕາໜ່າງພິກັດແຜນທີ່
+No map themes yet	ຍັງບໍ່ມີຊຸດສະແດງແຜນທີ່ເທື່ອ
 No mask	ບໍ່ມີໜ້າກາກ (Mask)
 No matches	ບໍ່ມີສິ່ງທີ່ກົງກັນ
 no model '{name}'	ບໍ່ມີໂມເດວ '{name}'
@@ -4858,6 +4866,7 @@ Remove Connection	ລຶບການເຊື່ອມຕໍ່ອອກ
 Remove Data Source	ລຶບແຫຼ່ງຂໍ້ມູນອອກ
 Remove duplicates	ລຶບລາຍການຊ້ຳ
 Remove every guide from this layout.	ລຶບເສັ້ນແນະນຳທັງໝົດອອກຈາກໜ້າຈັດວາງນີ້.
+Remove expression	ລຶບນິພົດອອກ
 Remove Extent Indicator	ລຶບຕົວບອກຂອບເຂດອອກ
 Remove Folder	ລຶບໂຟນເດີອອກ
 Remove From Current Selection	ລຶບອອກຈາກສິ່ງທີ່ເລືອກປະຈຸບັນ
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	ລຶບຄີເຟຣມສຸດທ້າຍອອ
 Remove the layer from the map.	ລຶບຊັ້ນຂໍ້ມູນອອກຈາກແຜນທີ່.
 Remove the strokes and draw the symbol's line alone	ລຶບເສັ້ນຂອບອອກ ແລະ ແຕ້ມສະເພາະເສັ້ນຂອງສັນຍະລັກເທົ່ານັ້ນ
 Remove Them	ລຶບພວກມັນອອກ
+Remove Theme	ລຶບຊຸດສະແດງອອກ
 Remove this chart	ລຶບແຜນພູມນີ້ອອກ
 Remove this class's own strokes and draw it with the layer's	ລຶບເສັ້ນຂອບສະເພາະຂອງຄລາສນີ້ອອກ ແລະ ແຕ້ມດ້ວຍເສັ້ນຂອບຂອງຊັ້ນຂໍ້ມູນ
 Remove This Row from Selection	ລຶບແຖວນີ້ອອກຈາກການເລືອກ
@@ -4936,6 +4946,7 @@ Replace (Enter)	ປ່ຽນແທນ (Enter)
 Replace All	ປ່ຽນແທນທັງໝົດ
 Replace All would make the script larger than 1 MB: nothing was replaced	ປ່ຽນແທນທັງໝົດຈະເຮັດໃຫ້ສະຄຣິບໃຫຍ່ກວ່າ 1 MB: ບໍ່ມີຫຍັງຖືກປ່ຽນແທນ
 Replace every match (one step of Undo)	ປ່ຽນແທນທຸກອັນທີ່ກົງກັນ (ກັບຄືນໄດ້ໃນຂັ້ນດຽວ)
+Replace Theme	ປ່ຽນແທນຊຸດສະແດງ
 Replace Web Layer	ປ່ຽນແທນຊັ້ນຂໍ້ມູນເວັບ
 Replaced the saved formula {name}	ແທນທີ່ສູດທີ່ບັນທຶກໄວ້ {name} ແລ້ວ
 Replacement	ການປ່ຽນແທນ
@@ -5017,6 +5028,7 @@ Right half	ເຄິ່ງຂວາ
 Right-click a source to add it here	ຄລິກຂວາໃສ່ແຫຼ່ງຂໍ້ມູນເພື່ອເພີ່ມມັນໃສ່ບ່ອນນີ້
 Right-click for more	ຄລິກຂວາເພື່ອເບິ່ງເພີ່ມເຕີມ
 Right-click to copy a link address	ຄລິກຂວາເພື່ອສຳເນົາທີ່ຢູ່ລິ້ງ
+Right-click to remove the expression.	ຄລິກຂວາເພື່ອລຶບນິພົດອອກ.
 Rightarrow	Rightarrow
 Ring	ວົງແຫວນ
 Ring color	ສີວົງແຫວນ
@@ -5484,6 +5496,7 @@ Set Domain	ຕັ້ງຄ່າຂອບເຂດຂໍ້ມູນ
 Set Filter	ຕັ້ງຄ່າຕົວກັ່ນຕອງ
 Set Geometry	ຕັ້ງຄ່າເລຂາຄະນິດ
 Set how far past the line's ends	ກຳນົດວ່າໄກເທົ່າໃດເກີນປາຍເສັ້ນ
+Set Map theme to (none) to use an expression	ຕັ້ງຊຸດສະແດງແຜນທີ່ເປັນ (ບໍ່ມີ) ເພື່ອໃຊ້ນິພົດ
 Set Map Tool	ຕັ້ງຄ່າເຄື່ອງມືແຜນທີ່
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	ກຳນົດແຕ່ລະຟີເຈີຈາກນິພົດ ເຊັ່ນ "pop" / 1e5 ຫຼື CASE WHEN … END; ສີໃນຮູບແບບ '#RRGGBB'. ຖ້າຫວ່າງເປົ່າ: ໃຊ້ຄ່າຂອງສັນຍະລັກເອງ.
 Set Scale	ຕັ້ງຄ່າມາດຕາສ່ວນ
@@ -6342,6 +6355,7 @@ The layer's fills	ສີຕື່ມຂອງຊັ້ນຂໍ້ມູນ
 The layer's pixels aren't read yet	ພິກເຊວຂອງຊັ້ນຂໍ້ມູນຍັງບໍ່ທັນຖືກອ່ານ
 the layer's projected system, else degrees	ລະບົບສາຍແຜນທີ່ຂອງຊັ້ນຂໍ້ມູນ, ບໍ່ດັ່ງນັ້ນແມ່ນອົງສາ
 The layer's strokes	ເສັ້ນຂອງຊັ້ນຂໍ້ມູນ
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	ຊັ້ນຂໍ້ມູນທີ່ກອບນີ້ສະແດງ, ບໍ່ວ່າແຜນທີ່ຈະສະແດງຫຍັງ. ສ້າງຊຸດສະແດງດ້ວຍປຸ່ມຮູບຕາຢູ່ເທິງສຸດຂອງແຖບຊັ້ນຂໍ້ມູນ.
 The layout is no longer in the project; reopen the dialog for the intended layout.	ໜ້າຈັດວາງບໍ່ຢູ່ໃນໂຄງການແລ້ວ; ເປີດກ່ອງໂຕ້ຕອບຄືນໃໝ່ສຳລັບໜ້າຈັດວາງທີ່ຕ້ອງການ.
 The layout the picture was for is no longer open: choose the picture again.	ໜ້າຈັດວາງທີ່ຈະໃສ່ຮູບພາບນີ້ບໍ່ໄດ້ເປີດຢູ່ແລ້ວ: ເລືອກຮູບພາບອີກຄັ້ງ.
 The legend couldn't be loaded.	ບໍ່ສາມາດໂຫຼດຄຳອະທິບາຍສັນຍະລັກໄດ້.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	ຟິວ {field} ທີ່
 The {n} selected rows	{n} ແຖວທີ່ເລືອກ
 The {n} waiting after it were left too	{n} ອັນທີ່ລໍຖ້າຢູ່ຫຼັງມັນກໍຖືກປະໄວ້ເຊັ່ນກັນ
 Theme	ຮູບແບບສີສັນ
+Theme per page (expression)	ຊຸດສະແດງຕາມໜ້າ (ນິພົດ)
 Theme {name} loaded and kept at {path}	ໂຫຼດຮູບແບບສີສັນ {name} ແລ້ວ ແລະ ເກັບໄວ້ທີ່ {path}
+Theme {n}	ຊຸດສະແດງ {n}
 there are no unsaved changes to restore	ບໍ່ມີການປ່ຽນແປງທີ່ຍັງບໍ່ໄດ້ບັນທຶກໃຫ້ກູ້ຄືນ
+There is already a map theme named {name}. To change it, choose Replace Theme.	ມີຊຸດສະແດງແຜນທີ່ຊື່ {name} ຢູ່ແລ້ວ. ເພື່ອປ່ຽນແປງ, ໃຫ້ເລືອກ ປ່ຽນແທນຊຸດສະແດງ.
 There is no cache folder to keep the installer in.	ບໍ່ມີໂຟນເດີແຄຊເພື່ອເກັບຕົວຕິດຕັ້ງ.
 There is no expression defined.	ບໍ່ມີການກຳນົດນິພົດໄວ້.
 There is no folder for JupyterLab's settings	ບໍ່ມີໂຟນເດີສຳລັບການຕັ້ງຄ່າຂອງ JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	ແຜນທີ່ນີ້
 This map is in a window of its own	ແຜນທີ່ນີ້ຢູ່ໃນໜ້າຕ່າງຂອງມັນເອງ
 This map's thumbnail, from an image.	ຮູບຕົວຢ່າງຂອງແຜນທີ່ນີ້, ຈາກຮູບພາບ.
 This map's thumbnail, from the view.	ຮູບຕົວຢ່າງຂອງແຜນທີ່ນີ້, ຈາກມຸມມອງ.
+This page: empty → map as it is	ໜ້ານີ້: ວ່າງ → ແຜນທີ່ຕາມທີ່ເປັນຢູ່
+This page: {theme}	ໜ້ານີ້: {theme}
 This platform does not report the system theme	ແພລດຟອມນີ້ບໍ່ລາຍງານຮູບແບບສີສັນຂອງລະບົບ
 This plugin can:	ປລັກອິນນີ້ສາມາດ:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	ປລັກອິນນີ້ເຮັດວຽກເປັນໂປຣແກຣມໃນຄອມພິວເຕີຂອງທ່ານ ຢູ່ນອກແຊນບ໋ອກຂອງ RustGIS. ມັນສາມາດເຮັດໄດ້ທຸກຢ່າງທີ່ທ່ານເຮັດໄດ້: ອ່ານ ແລະ ປ່ຽນແປງໄຟລ໌ຂອງທ່ານ, ໃຊ້ເຄືອຂ່າຍ ແລະ ຮັນໂປຣແກຣມອື່ນໆ. ຕິດຕັ້ງສະເພາະເມື່ອທ່ານເຊື່ອຖືຜູ້ພັດທະນາເທົ່ານັ້ນ.
@@ -7205,6 +7224,7 @@ Use theme color	ໃຊ້ສີຂອງຮູບແບບສີສັນ
 Use value	ໃຊ້ຄ່ານີ້
 Use {code}	ໃຊ້ {code}
 Use {zone}	ໃຊ້ {zone}
+Used once the layout has a map series.	ໃຊ້ເມື່ອໜ້າຈັດວາງມີຊຸດແຜນທີ່.
 User	ຜູ້ໃຊ້
 Username	ຊື່ຜູ້ໃຊ້
 Username and password	ຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (ໄທລ໌ທີ່ມີວັນທີ)
 {name} (download)	{name} (ດາວໂຫຼດ)
 {name} (downloading…)	{name} (ກຳລັງດາວໂຫຼດ…)
+{name} (not found)	{name} (ບໍ່ພົບ)
 {name} (not in the layer)	{name} (ບໍ່ມີໃນຊັ້ນຂໍ້ມູນ)
 {name} (not in the map)	{name} (ບໍ່ຢູ່ໃນແຜນທີ່)
 {name} (not installed)	{name} (ບໍ່ໄດ້ຕິດຕັ້ງ)

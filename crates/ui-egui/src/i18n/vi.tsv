@@ -380,6 +380,7 @@ Add Keyframe	Thêm khung hình chính
 Add Label Class	Thêm lớp nhãn
 Add Layer File	Thêm tệp lớp
 Add Layer from URL	Thêm lớp từ URL
+Add Map Theme	Thêm chủ đề bản đồ
 Add Mark	Thêm dấu
 Add more with plugins:	Thêm nhiều hơn bằng plugin:
 Add Open Data	Thêm dữ liệu mở
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	Trong trình duyệt, hãy thê
 Add the item's bands as one image, for the part of the map in view	Thêm các kênh của mục thành một ảnh, cho phần bản đồ đang hiển thị
 Add the key of a layer coloured by two variables: a grid of its class colours.	Thêm chú giải cho lớp được tô màu theo hai biến: một lưới các màu lớp phân loại của nó.
 Add The National Map Service	Thêm dịch vụ The National Map
+Add Theme…	Thêm chủ đề…
 Add this asset to the map	Thêm tài nguyên này vào bản đồ
 Add this GeoTIFF to the map	Thêm GeoTIFF này vào bản đồ
 Add this index for the part of the map in view, and remember the formula	Thêm chỉ số này cho phần bản đồ đang xem và ghi nhớ công thức
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Sửa kích thước hình tròn
 Edit Connection	Chỉnh sửa kết nối
 Edit Connection…	Chỉnh sửa kết nối…
 Edit Description	Sửa mô tả
+Edit Expression…	Chỉnh sửa biểu thức…
 Edit GeoPackage Table	Chỉnh sửa bảng GeoPackage
 Edit GeoPackage Table…	Chỉnh sửa bảng GeoPackage…
 Edit Graphic	Sửa đồ họa
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	Giữ các phần của hai lớp vùng mà chỉ một trong hai phủ, với thuộc tính của lớp đó.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Giữ token trong kho thông tin xác thực của hệ thống, để nó vẫn có khi RustGIS khởi động lại. Nếu bỏ chọn, token đã ghi nhớ trước đó sẽ bị xóa khi bạn lưu token khác.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Giữ tên người dùng và mật khẩu trong kho thông tin xác thực của hệ thống, để RustGIS tự đăng nhập khi khởi động lại. Không dùng cho tài khoản có xác thực hai yếu tố. Khi bỏ chọn, lần đăng nhập đã ghi nhớ trước đó sẽ bị xóa khi bạn đăng nhập.
+Keeps which layers the map shows now under this name.	Lưu các lớp bản đồ đang hiển thị dưới tên này.
 Kept in the order you give them, with ▲ and ▼	Giữ theo thứ tự bạn đặt, bằng ▲ và ▼
 Kernel Density	Mật độ kernel
 Kernel Type	Loại kernel
@@ -3472,6 +3476,7 @@ Map Extent	Phạm vi bản đồ
 Map extent	Phạm vi bản đồ
 Map File	Tệp bản đồ
 Map Frame	Khung bản đồ
+Map Frame Theme	Chủ đề khung bản đồ
 Map Frames	Khung bản đồ
 Map frames per second (live while the map moves)	Số khung hình bản đồ mỗi giây (trực tiếp khi bản đồ di chuyển)
 Map graticule	Lưới kinh vĩ của bản đồ
@@ -3488,6 +3493,7 @@ Map series page name	Tên trang chuỗi bản đồ
 Map style (JSON)	Kiểu bản đồ (JSON)
 Map Surrounds	Thành phần quanh bản đồ
 Map theme	Chủ đề bản đồ
+Map theme: {name}	Chủ đề bản đồ: {name}
 Map Themes	Chủ đề bản đồ
 Map Thumbnail	Ảnh thu nhỏ bản đồ
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Các lớp ô bản đồ thêm từ đây (WMS, WMTS, ô bản đồ OGC API, dịch vụ bản đồ) chỉ được vẽ bên trong các hình của lớp vùng này. Các lớp khác (đối tượng, coverage, kiểu, ô vector) không thể dùng mặt nạ: chúng bị từ chối khi đang chọn mặt nạ.
@@ -3717,6 +3723,7 @@ Name the offline area.	Hãy đặt tên cho khu vực ngoại tuyến.
 name the plugin whose panel to open: {"id": plugin id}	nêu plugin cần mở bảng điều khiển: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	Tên dùng một trường văn bản tên là name. Để trống nếu lớp được chọn không có trường như vậy.
 Names keep up to 200 characters.	Tên giữ tối đa 200 ký tự.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Cho biết chủ đề của từng trang trong chuỗi bản đồ, đọc từ đối tượng của trang: ví dụ một trường chứa tên chủ đề. Nếu không có tên, khung hiển thị bản đồ như hiện có.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Không có lớp nào khớp
 No layers match your search.	Không có lớp nào khớp với tìm kiếm của bạn.
 No legend at this scale.	Không có chú giải ở tỷ lệ này.
 No map graticule	Không có lưới kinh vĩ của bản đồ
+No map themes yet	Chưa có chủ đề bản đồ
 No mask	Không có mặt nạ
 No matches	Không có kết quả khớp
 no model '{name}'	không có mô hình '{name}'
@@ -4858,6 +4866,7 @@ Remove Connection	Xóa kết nối
 Remove Data Source	Gỡ nguồn dữ liệu
 Remove duplicates	Xóa bản trùng lặp
 Remove every guide from this layout.	Gỡ mọi đường gióng khỏi bố cục này.
+Remove expression	Gỡ biểu thức
 Remove Extent Indicator	Xóa chỉ báo phạm vi
 Remove Folder	Gỡ thư mục
 Remove From Current Selection	Bớt khỏi vùng chọn hiện tại
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Gỡ khung hình chính cuối cùng.
 Remove the layer from the map.	Gỡ lớp khỏi bản đồ.
 Remove the strokes and draw the symbol's line alone	Xóa các nét và chỉ vẽ đường của ký hiệu
 Remove Them	Xóa chúng
+Remove Theme	Gỡ chủ đề
 Remove this chart	Xóa biểu đồ này
 Remove this class's own strokes and draw it with the layer's	Gỡ các nét riêng của lớp này và vẽ nó bằng nét của lớp bản đồ
 Remove This Row from Selection	Bỏ hàng này khỏi vùng chọn
@@ -4936,6 +4946,7 @@ Replace (Enter)	Thay thế (Enter)
 Replace All	Thay thế tất cả
 Replace All would make the script larger than 1 MB: nothing was replaced	Thay thế tất cả sẽ làm script lớn hơn 1 MB: không có gì được thay thế
 Replace every match (one step of Undo)	Thay thế mọi kết quả khớp (một bước Hoàn tác)
+Replace Theme	Thay thế chủ đề
 Replace Web Layer	Thay thế lớp web
 Replaced the saved formula {name}	Đã thay thế công thức đã lưu {name}
 Replacement	Thay thế bằng
@@ -5017,6 +5028,7 @@ Right half	Nửa phải
 Right-click a source to add it here	Nhấp chuột phải vào một nguồn để thêm vào đây
 Right-click for more	Nhấp chuột phải để xem thêm
 Right-click to copy a link address	Nhấp chuột phải để sao chép địa chỉ liên kết
+Right-click to remove the expression.	Nhấp chuột phải để gỡ biểu thức.
 Rightarrow	Rightarrow
 Ring	Vòng
 Ring color	Màu vòng
@@ -5484,6 +5496,7 @@ Set Domain	Đặt miền giá trị
 Set Filter	Đặt bộ lọc
 Set Geometry	Đặt hình học
 Set how far past the line's ends	Đặt khoảng vượt quá các đầu đường
+Set Map theme to (none) to use an expression	Đặt Chủ đề bản đồ thành (không có) để dùng biểu thức
 Set Map Tool	Đặt công cụ bản đồ
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Đặt theo từng đối tượng từ biểu thức, vd. "pop" / 1e5 hoặc CASE WHEN … END; màu dạng '#RRGGBB'. Để trống: dùng của ký hiệu.
 Set Scale	Đặt tỷ lệ
@@ -6342,6 +6355,7 @@ The layer's fills	Phần tô của lớp
 The layer's pixels aren't read yet	Các điểm ảnh của lớp chưa được đọc
 the layer's projected system, else degrees	hệ chiếu của lớp, nếu không là độ
 The layer's strokes	Nét của lớp
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Các lớp mà khung này hiển thị, bất kể bản đồ đang hiển thị gì. Tạo chủ đề bằng nút hình con mắt ở đầu ngăn Các lớp.
 The layout is no longer in the project; reopen the dialog for the intended layout.	Bố cục không còn trong dự án; hãy mở lại hộp thoại cho bố cục mong muốn.
 The layout the picture was for is no longer open: choose the picture again.	Bố cục dành cho ảnh này không còn mở: hãy chọn lại ảnh.
 The legend couldn't be loaded.	Không thể tải chú giải.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	Trường {field} được 
 The {n} selected rows	{n} hàng đã chọn
 The {n} waiting after it were left too	{n} mục đang chờ sau nó cũng bị bỏ qua
 Theme	Chủ đề
+Theme per page (expression)	Chủ đề theo trang (biểu thức)
 Theme {name} loaded and kept at {path}	Đã tải chủ đề {name} và lưu tại {path}
+Theme {n}	Chủ đề {n}
 there are no unsaved changes to restore	không có thay đổi chưa lưu để khôi phục
+There is already a map theme named {name}. To change it, choose Replace Theme.	Đã có chủ đề bản đồ tên {name}. Để thay đổi, hãy chọn Thay thế chủ đề.
 There is no cache folder to keep the installer in.	Không có thư mục bộ nhớ đệm để giữ trình cài đặt.
 There is no expression defined.	Chưa định nghĩa biểu thức nào.
 There is no folder for JupyterLab's settings	Không có thư mục cho thiết lập của JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	Bản đồ này chưa có 
 This map is in a window of its own	Bản đồ này đang ở trong cửa sổ riêng
 This map's thumbnail, from an image.	Ảnh thu nhỏ của bản đồ này, từ một ảnh.
 This map's thumbnail, from the view.	Ảnh thu nhỏ của bản đồ này, từ khung nhìn.
+This page: empty → map as it is	Trang này: trống → bản đồ như hiện có
+This page: {theme}	Trang này: {theme}
 This platform does not report the system theme	Nền tảng này không báo chủ đề hệ thống
 This plugin can:	Plugin này có thể:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Plugin này chạy như một chương trình trên máy tính của bạn, bên ngoài hộp cát của RustGIS. Nó có thể làm mọi việc bạn làm được: đọc và thay đổi tệp của bạn, dùng mạng và chạy các chương trình khác. Chỉ cài đặt nếu bạn tin tưởng tác giả của nó.
@@ -7205,6 +7224,7 @@ Use theme color	Dùng màu chủ đề
 Use value	Dùng giá trị
 Use {code}	Dùng {code}
 Use {zone}	Dùng {zone}
+Used once the layout has a map series.	Được dùng khi bố cục có chuỗi bản đồ.
 User	Người dùng
 Username	Tên người dùng
 Username and password	Tên người dùng và mật khẩu
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (ô bản đồ theo ngày)
 {name} (download)	{name} (tải xuống)
 {name} (downloading…)	{name} (đang tải xuống…)
+{name} (not found)	{name} (không tìm thấy)
 {name} (not in the layer)	{name} (không có trong lớp)
 {name} (not in the map)	{name} (không có trong bản đồ)
 {name} (not installed)	{name} (chưa cài đặt)

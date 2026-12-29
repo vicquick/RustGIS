@@ -917,14 +917,14 @@ fn contents(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens) {
     // The view's name, and the buttons that pick the view (#301).
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.add_space(12.0);
         let title = match view {
             LayersView::DrawingOrder => "Drawing Order",
             LayersView::DataSource => "Data Source",
             LayersView::Selection => "Selection",
         };
-        ui.label(egui::RichText::new(tl!(title)).size(11.5).color(t.text_dim));
+        // The buttons take their room first, and the view's name what is left of a narrow pane.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
             ui.add_space(8.0);
             for &(v, icon, hover) in LAYERS_VIEWS.iter().rev() {
                 if view_button(ui, icon, tl!(hover), v == view, t).clicked() {
@@ -939,6 +939,19 @@ fn contents(app: &mut RustGisApp, ui: &mut Ui, t: &Tokens) {
             egui::Popup::menu(&resp).show(|ui| {
                 ui.set_min_width(150.0);
                 crate::ribbon::body_menu(ui, app);
+            });
+            // The map's themes, under an eye where QGIS users look for them.
+            let resp = view_button(ui, "eye", tl!("Map Themes"), false, t);
+            crate::widgets::show_menu(&resp, egui::PopupCloseBehavior::CloseOnClick, |ui| crate::mapthemes::menu(ui, app));
+            // The theme the map shows, beside its button. It goes before the view's name, which keeps
+            // room for its first letters.
+            if let Some(theme) = crate::mapthemes::shown_name(app.session.map()) {
+                let resp = theme_chip(ui, &theme, (ui.available_width() - 52.0).max(40.0), t);
+                crate::widgets::show_menu(&resp, egui::PopupCloseBehavior::CloseOnClick, |ui| crate::mapthemes::menu(ui, app));
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add_space(12.0);
+                ui.add(egui::Label::new(egui::RichText::new(tl!(title)).size(11.5).color(t.text_dim)).truncate());
             });
         });
     });
@@ -1249,6 +1262,20 @@ fn view_button(ui: &mut Ui, icon: &str, hover: &str, on: bool, t: &Tokens) -> eg
     }
     icons::paint(ui.painter(), r.shrink(4.0), icon, if on { t.text } else { t.text_dim }, t.accent);
     resp.on_hover_text(hover)
+}
+
+/// The chip naming the map theme shown, `name` cut to fit `width`: a button for the themes' menu.
+fn theme_chip(ui: &mut Ui, name: &str, width: f32, t: &Tokens) -> egui::Response {
+    const PAD: f32 = 6.0;
+    let mut job = egui::text::LayoutJob::simple_singleline(crate::i18n::shaped(name).to_string(), regular(11.0), t.text);
+    job.wrap = egui::text::TextWrapping::truncate_at_width((width - 2.0 * PAD).max(0.0));
+    let text = ui.painter().layout_job(job);
+    let (r, resp) = ui.allocate_exact_size(vec2(text.size().x + 2.0 * PAD, 18.0), Sense::click());
+    let full = crate::i18n::fmt("Map theme: {name}", &[("name", name)]);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &full));
+    ui.painter().rect_filled(r, CornerRadius::same(9), if resp.hovered() { t.hover } else { t.selection });
+    ui.painter().galley(pos2(r.left() + PAD, r.center().y - text.size().y / 2.0), text, t.text);
+    resp.on_hover_text(full)
 }
 
 /// Where layers come from, as the Data Source view groups them: `key` tells sources apart,

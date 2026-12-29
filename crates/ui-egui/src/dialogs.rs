@@ -78,6 +78,8 @@ pub struct Dialogs {
     /// The map or layout Rename Map or Rename Layout was opened on, by its live instance id, which
     /// another project's "Map" or "Layout" doesn't have.
     pub(crate) renamed_instance: Option<u64>,
+    /// The layout, by its live instance id, and the map frame whose theme expression is edited.
+    pub(crate) theme_frame: Option<(u64, u32)>,
     /// The map's group identities as Rename Group or Rename Service Group opened.
     pub(crate) opened_groups: std::collections::BTreeMap<u32, u64>,
     pub geometry: Option<crate::geometrycalc::Form>,
@@ -471,6 +473,8 @@ impl Dialogs {
             "goToXY" => "goToXY",
             "createPointXY" => "createPointXY",
             "bookmark" => "bookmark",
+            "mapTheme" => "mapTheme",
+            "themeExpression" => "themeExpression",
             "addField" => "addField",
             "calculateField" => "calculateField",
             "renameLayer" => "renameLayer",
@@ -579,6 +583,7 @@ impl Dialogs {
                 self.xy_named = xy_key(s.map(), "");
             }
             "bookmark" => self.text = rustgis_engine::cmd::navigate::new_bookmark_name(s.map()),
+            "mapTheme" => self.text = crate::mapthemes::new_name(s.map()),
             "camera" => {
                 let c = s.map().center_lonlat();
                 self.a = format!("{:.5}", c.x);
@@ -773,6 +778,8 @@ pub fn show(app: &mut RustGisApp, ctx: &egui::Context) {
         "goToXY" => "By Coordinates",
         "createPointXY" => "Create Point by Coordinates",
         "bookmark" => "New Bookmark",
+        "mapTheme" => "Add Map Theme",
+        "themeExpression" => "Theme per page (expression)",
         "addField" => "Add Field",
         "calculateField" => "Calculate Field",
         "projectProperties" => "Project Properties",
@@ -1242,6 +1249,15 @@ pub fn show(app: &mut RustGisApp, ctx: &egui::Context) {
                     app.run("bookmark.add", json!({"name": app.dialogs.text, "description": app.dialogs.a})).map(|_| ())
                 });
             }
+            "mapTheme" => {
+                name_box(app, ui, tl!("Name"));
+                ui.label(tl!("Keeps which layers the map shows now under this name."));
+                close = buttons(app, ui, "Add", |app| {
+                    let name = app.dialogs.text.trim().to_string();
+                    crate::mapthemes::add(app, &name)
+                });
+            }
+            "themeExpression" => close = crate::layoutview::theme_expression::form(app, ui),
             "addField" => {
                 field_target_label(app, ui);
                 egui::Grid::new("af").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
@@ -1535,7 +1551,7 @@ pub(super) fn focus_dialog_text(app: &mut RustGisApp, ui: &egui::Ui, id: egui::I
 
 /// Gives the dialog's box `id` the focus as the dialog opens, and again once what it holds is
 /// refused (it is kept in [`Dialogs::dialog_box`] for that). True in a frame that asks for it.
-fn focus_dialog_box(app: &mut RustGisApp, ui: &egui::Ui, id: egui::Id) -> bool {
+pub(crate) fn focus_dialog_box(app: &mut RustGisApp, ui: &egui::Ui, id: egui::Id) -> bool {
     // Command Search opened in the same frame is over the dialog and keeps the focus.
     let ask = app.ui.command_search.is_none();
     let dialogs = &mut app.dialogs;
@@ -5595,12 +5611,12 @@ mod tests {
         }
     }
 
-    /// Bookmark, coordinates, camera, address, tile and extract dialogs open with the cursor in their
+    /// Bookmark, map theme, coordinates, camera, address, tile and extract dialogs open with the cursor in their
     /// first box, what it holds selected: typing and Delete act on it, and the feature selected on the
     /// map stays (#5838).
     #[test]
     fn the_dialogs_with_a_text_box_take_what_is_typed_and_delete_from_the_map() {
-        for which in ["bookmark", "goToXY", "camera", "addUrl", "addTiles", "extractTiles"] {
+        for which in ["bookmark", "mapTheme", "goToXY", "camera", "addUrl", "addTiles", "extractTiles"] {
             let mut app = RustGisApp::with_sample();
             if which == "extractTiles" {
                 app.run("map.addTiles", json!({"id":"atlas","url":"https://tiles.invalid/world.pmtiles","visible":false})).unwrap();

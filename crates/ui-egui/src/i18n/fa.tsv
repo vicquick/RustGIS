@@ -380,6 +380,7 @@ Add Keyframe	افزودن کلیدفریم
 Add Label Class	افزودن کلاس برچسب
 Add Layer File	افزودن پرونده لایه
 Add Layer from URL	افزودن لایه از URL
+Add Map Theme	افزودن تم نقشه
 Add Mark	افزودن نشان
 Add more with plugins:	با افزونه‌ها موارد بیشتری اضافه کنید:
 Add Open Data	افزودن داده باز
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	فایل را با «افزود
 Add the item's bands as one image, for the part of the map in view	افزودن باندهای آیتم به‌صورت یک تصویر، برای بخشی از نقشه که در نما است
 Add the key of a layer coloured by two variables: a grid of its class colours.	افزودن کلید لایه‌ای که با دو متغیر رنگ شده است: شبکه‌ای از رنگ‌های کلاس‌های آن.
 Add The National Map Service	افزودن سرویس نقشه ملی
+Add Theme…	افزودن تم…
 Add this asset to the map	افزودن این دارایی به نقشه
 Add this GeoTIFF to the map	افزودن این GeoTIFF به نقشه
 Add this index for the part of the map in view, and remember the formula	افزودن این شاخص برای بخشی از نقشه که دیده می‌شود، و به‌خاطر سپردن فرمول
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	ویرایش ابعاد دایره
 Edit Connection	ویرایش اتصال
 Edit Connection…	ویرایش اتصال…
 Edit Description	ویرایش توضیحات
+Edit Expression…	ویرایش عبارت…
 Edit GeoPackage Table	ویرایش جدول GeoPackage
 Edit GeoPackage Table…	ویرایش جدول GeoPackage…
 Edit Graphic	ویرایش گرافیک
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	بخش‌هایی از دو لایه چندضلعی را نگه می‌دارد که فقط یکی از آن‌ها می‌پوشاند، با ویژگی‌های همان لایه.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	توکن را در مخزن اعتبارنامه‌های سیستم نگه می‌دارد تا هنگام اجرای دوباره RustGIS در دسترس باشد. اگر تیک نخورد، توکنی که قبلاً به خاطر سپرده شده با ذخیره‌ی توکن دیگر حذف می‌شود.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	نام کاربری و رمز را در انبار اعتبارنامه سیستم نگه می‌دارد تا RustGIS هنگام اجرای دوباره خودش وارد شود. برای حساب دارای احراز هویت دومرحله‌ای نیست. اگر تیک نخورد، ورودی که پیش‌تر به خاطر سپرده شده هنگام ورود حذف می‌شود.
+Keeps which layers the map shows now under this name.	لایه‌هایی را که نقشه اکنون نشان می‌دهد با این نام نگه می‌دارد.
 Kept in the order you give them, with ▲ and ▼	به ترتیبی که می‌دهید نگه داشته می‌شوند، با ▲ و ▼
 Kernel Density	تراکم کرنل
 Kernel Type	نوع کرنل
@@ -3472,6 +3476,7 @@ Map Extent	گستره نقشه
 Map extent	گستره نقشه
 Map File	فایل نقشه
 Map Frame	قاب نقشه
+Map Frame Theme	تم قاب نقشه
 Map Frames	قاب‌های نقشه
 Map frames per second (live while the map moves)	فریم در ثانیه نقشه (زنده هنگام حرکت نقشه)
 Map graticule	شبکه جغرافیایی نقشه
@@ -3488,6 +3493,7 @@ Map series page name	نام صفحه سری نقشه
 Map style (JSON)	استایل نقشه (JSON)
 Map Surrounds	عناصر پیرامونی نقشه
 Map theme	تم نقشه
+Map theme: {name}	تم نقشه: {name}
 Map Themes	تم‌های نقشه
 Map Thumbnail	تصویر بندانگشتی نقشه
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	لایه‌های کاشی نقشه که از این‌جا افزوده می‌شوند (WMS، WMTS، کاشی‌های نقشه OGC API، سرویس‌های نقشه) فقط درون شکل‌های این لایه چندضلعی ترسیم می‌شوند. لایه‌های دیگر (عناصر، پوشش‌ها، سبک‌ها، کاشی‌های برداری) را نمی‌توان ماسک کرد: تا وقتی ماسکی انتخاب شده است، پذیرفته نمی‌شوند.
@@ -3717,6 +3723,7 @@ Name the offline area.	برای پهنه آفلاین نامی بگذارید.
 name the plugin whose panel to open: {"id": plugin id}	افزونه‌ای که پنلش باز شود را نام ببرید: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	نام از یک فیلد متنی به نام name استفاده می‌کند. اگر لایه انتخاب‌شده چنین فیلدی ندارد، آن را خالی بگذارید.
 Names keep up to 200 characters.	نام‌ها تا 200 نویسه نگه داشته می‌شوند.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	تم هر صفحه از سری نقشه‌ها را از روی عنصر همان صفحه تعیین می‌کند؛ برای نمونه، فیلدی با نام تم‌ها. اگر نامی ندهد، قاب نقشه را همان‌گونه که هست نشان می‌دهد.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	هیچ لایه‌ای مطابقت ندارد
 No layers match your search.	هیچ لایه‌ای با جستجوی شما مطابقت ندارد.
 No legend at this scale.	در این مقیاس شرحی نیست.
 No map graticule	بدون شبکه جغرافیایی نقشه
+No map themes yet	هنوز تم نقشه‌ای نیست
 No mask	بدون ماسک
 No matches	موردی مطابقت ندارد
 no model '{name}'	مدلی با نام «{name}» نیست
@@ -4858,6 +4866,7 @@ Remove Connection	حذف اتصال
 Remove Data Source	حذف منبع داده
 Remove duplicates	حذف موارد تکراری
 Remove every guide from this layout.	حذف همه راهنماها از این صفحه‌آرایی.
+Remove expression	حذف عبارت
 Remove Extent Indicator	حذف نشانگر گستره
 Remove Folder	حذف پوشه
 Remove From Current Selection	حذف از انتخاب فعلی
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	حذف آخرین فریم کلیدی.
 Remove the layer from the map.	حذف لایه از نقشه.
 Remove the strokes and draw the symbol's line alone	حذف ضربه‌ها و ترسیم تنها خط نماد
 Remove Them	حذف آن‌ها
+Remove Theme	حذف تم
 Remove this chart	حذف این نمودار
 Remove this class's own strokes and draw it with the layer's	حذف ضربه‌های خود این کلاس و ترسیم آن با ضربه‌های لایه
 Remove This Row from Selection	حذف این ردیف از انتخاب
@@ -4936,6 +4946,7 @@ Replace (Enter)	جایگزینی (Enter)
 Replace All	جایگزینی همه
 Replace All would make the script larger than 1 MB: nothing was replaced	جایگزینی همه اسکریپت را بزرگ‌تر از 1 MB می‌کرد: چیزی جایگزین نشد
 Replace every match (one step of Undo)	جایگزینی همه موارد منطبق (یک گام واگرد)
+Replace Theme	جایگزینی تم
 Replace Web Layer	جایگزینی لایه وب
 Replaced the saved formula {name}	فرمول ذخیره‌شده {name} جایگزین شد
 Replacement	جایگزین
@@ -5017,6 +5028,7 @@ Right half	نیمه راست
 Right-click a source to add it here	برای افزودن منبع به این‌جا، روی آن راست‌کلیک کنید
 Right-click for more	کلیک راست برای گزینه‌های بیشتر
 Right-click to copy a link address	برای کپی نشانی پیوند راست‌کلیک کنید
+Right-click to remove the expression.	برای حذف عبارت راست‌کلیک کنید.
 Rightarrow	Rightarrow
 Ring	حلقه
 Ring color	رنگ حلقه
@@ -5484,6 +5496,7 @@ Set Domain	تنظیم دامنه
 Set Filter	تنظیم پالایش
 Set Geometry	تنظیم هندسه
 Set how far past the line's ends	تعیین فاصله فراتر از انتهای خط
+Set Map theme to (none) to use an expression	برای استفاده از عبارت، تم نقشه را روی (هیچ) بگذارید
 Set Map Tool	تنظیم ابزار نقشه
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	برای هر عنصر از روی یک عبارت تنظیم می‌شود، مثلاً "pop" / 1e5 یا CASE WHEN … END؛ رنگ‌ها به‌صورت '#RRGGBB'. خالی: مقدار خود نماد.
 Set Scale	تنظیم مقیاس
@@ -6342,6 +6355,7 @@ The layer's fills	پرکننده‌های لایه
 The layer's pixels aren't read yet	پیکسل‌های لایه هنوز خوانده نشده‌اند
 the layer's projected system, else degrees	سیستم تصویرشده لایه، وگرنه درجه
 The layer's strokes	ضربه‌های لایه
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	لایه‌هایی که این قاب نشان می‌دهد، هرچه نقشه نشان دهد. تم‌ها با دکمه چشم در بالای پنل لایه‌ها ساخته می‌شوند.
 The layout is no longer in the project; reopen the dialog for the intended layout.	صفحه‌آرایی دیگر در پروژه نیست؛ پنجره را برای صفحه‌آرایی موردنظر دوباره باز کنید.
 The layout the picture was for is no longer open: choose the picture again.	صفحه‌آرایی‌ای که تصویر برای آن بود دیگر باز نیست: تصویر را دوباره انتخاب کنید.
 The legend couldn't be loaded.	شرح بارگذاری نشد.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	فیلد {field} که بر�
 The {n} selected rows	{n} ردیف انتخاب‌شده
 The {n} waiting after it were left too	{n} موردی که پس از آن در انتظار بودند هم رها شدند
 Theme	پوسته
+Theme per page (expression)	تم هر صفحه (عبارت)
 Theme {name} loaded and kept at {path}	پوسته {name} بارگذاری و در {path} نگه داشته شد
+Theme {n}	تم {n}
 there are no unsaved changes to restore	تغییر ذخیره‌نشده‌ای برای بازگردانی وجود ندارد
+There is already a map theme named {name}. To change it, choose Replace Theme.	تم نقشه‌ای با نام {name} از قبل وجود دارد. برای تغییر آن، «جایگزینی تم» را انتخاب کنید.
 There is no cache folder to keep the installer in.	هیچ پوشه کشی برای نگه داشتن نصب‌کننده وجود ندارد.
 There is no expression defined.	هیچ عبارتی تعریف نشده است.
 There is no folder for JupyterLab's settings	پوشه‌ای برای تنظیمات JupyterLab وجود ندارد
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	این نقشه هنوز ل
 This map is in a window of its own	این نقشه در پنجره‌ای جداگانه است
 This map's thumbnail, from an image.	تصویر بندانگشتی این نقشه، از یک تصویر.
 This map's thumbnail, from the view.	تصویر بندانگشتی این نقشه، از نما.
+This page: empty → map as it is	این صفحه: خالی ← نقشه همان‌گونه که هست
+This page: {theme}	این صفحه: {theme}
 This platform does not report the system theme	این سکو پوسته سیستم را گزارش نمی‌دهد
 This plugin can:	این افزونه می‌تواند:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	این افزونه مثل یک برنامه روی رایانه شما، بیرون از سندباکس RustGIS اجرا می‌شود. هر کاری را که شما می‌توانید می‌کند: خواندن و تغییر فایل‌هایتان، استفاده از شبکه و اجرای برنامه‌های دیگر. فقط اگر به نویسنده‌اش اعتماد دارید نصبش کنید.
@@ -7205,6 +7224,7 @@ Use theme color	استفاده از رنگ پوسته
 Use value	استفاده از مقدار
 Use {code}	استفاده از {code}
 Use {zone}	استفاده از {zone}
+Used once the layout has a map series.	وقتی چیدمان سری نقشه‌ها داشته باشد به کار می‌رود.
 User	کاربر
 Username	نام کاربری
 Username and password	نام کاربری و رمز
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	کاشی‌های تاریخ‌دار: {name}
 {name} (download)	دانلود {name}
 {name} (downloading…)	در حال دانلود {name}…
+{name} (not found)	{name} (پیدا نشد)
 {name} (not in the layer)	در لایه نیست: {name}
 {name} (not in the map)	رستر {name} (در نقشه نیست)
 {name} (not installed)	نصب نشده: {name}

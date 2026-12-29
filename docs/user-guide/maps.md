@@ -553,8 +553,20 @@ place names there. On the desktop, its optional `url` selects another Valhalla s
 A map theme records which of a map's layers, web tile layers and groups are visible, under a name,
 to show the map in several versions from the same layers: relief or satellite under the same
 roads, with or without the land use. It can also name a saved style to draw a layer with.
-There is no menu for themes yet: run the commands from a
-script, the command line, Python or the Assistant.
+
+The eye button at the top of the Layers pane (**Map Themes**) lists the themes of the map in view.
+When the map is as one of them puts it, that theme's name stands beside the button and opens the same
+list.
+
+- Click a theme to put the map into it. A dot marks the theme the map shows, but neither it nor the
+  name beside the button is ever a theme that names styles, as a layer doesn't keep which style it
+  was given.
+- **Add Theme…** records the map as it is now under a name, and **Replace Theme** records it in place
+  of a theme's.
+- **Remove Theme** takes a theme out of the map. Its layers stay as they are.
+
+A [layout's map frames](layouts.md#themes-in-map-frames) can each show a theme of their own. The
+commands for scripts, the command line, Python and the Assistant are:
 
 ```
 map.theme.add {"name": "With land use"}

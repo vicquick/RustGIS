@@ -380,6 +380,7 @@ Add Keyframe	Tambah Keyframe
 Add Label Class	Tambah Kelas Label
 Add Layer File	Tambah File Layer
 Add Layer from URL	Tambah Layer dari URL
+Add Map Theme	Tambah Tema Peta
 Add Mark	Tambah Tanda
 Add more with plugins:	Tambahkan lainnya dengan plugin:
 Add Open Data	Tambah Data Terbuka
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	Di browser, tambahkan lagi file
 Add the item's bands as one image, for the part of the map in view	Tambahkan band item sebagai satu gambar, untuk bagian peta yang terlihat
 Add the key of a layer coloured by two variables: a grid of its class colours.	Tambahkan legenda untuk layer yang diwarnai menurut dua variabel: grid warna kelasnya.
 Add The National Map Service	Tambah Layanan The National Map
+Add Theme…	Tambah Tema…
 Add this asset to the map	Tambahkan aset ini ke peta
 Add this GeoTIFF to the map	Tambahkan GeoTIFF ini ke peta
 Add this index for the part of the map in view, and remember the formula	Tambahkan indeks ini untuk bagian peta yang terlihat, dan ingat rumusnya
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Edit Dimensi Lingkaran
 Edit Connection	Edit Koneksi
 Edit Connection…	Edit Koneksi…
 Edit Description	Edit Deskripsi
+Edit Expression…	Edit Ekspresi…
 Edit GeoPackage Table	Edit Tabel GeoPackage
 Edit GeoPackage Table…	Edit Tabel GeoPackage…
 Edit Graphic	Edit Grafik
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	Menyimpan bagian dua layer poligon yang hanya dicakup salah satunya, dengan atribut layer tersebut.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Menyimpan token di penyimpanan kredensial sistem, sehingga tetap ada saat RustGIS dimulai lagi. Jika tidak dicentang, token yang diingat sebelumnya dihapus saat Anda menyimpan token lain.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Menyimpan nama pengguna dan kata sandi di penyimpanan kredensial sistem, sehingga RustGIS otomatis masuk saat dijalankan lagi. Bukan untuk akun dengan autentikasi dua faktor. Jika tidak dicentang, proses masuk yang diingat sebelumnya dihapus saat Anda masuk.
+Keeps which layers the map shows now under this name.	Menyimpan layer yang sekarang ditampilkan peta dengan nama ini.
 Kept in the order you give them, with ▲ and ▼	Disimpan dalam urutan yang Anda berikan, dengan ▲ dan ▼
 Kernel Density	Kepadatan Kernel
 Kernel Type	Jenis Kernel
@@ -3472,6 +3476,7 @@ Map Extent	Cakupan Peta
 Map extent	Cakupan peta
 Map File	File Peta
 Map Frame	Bingkai Peta
+Map Frame Theme	Tema Bingkai Peta
 Map Frames	Bingkai Peta
 Map frames per second (live while the map moves)	Frame peta per detik (langsung saat peta bergerak)
 Map graticule	Gratikul peta
@@ -3488,6 +3493,7 @@ Map series page name	Nama halaman seri peta
 Map style (JSON)	Gaya peta (JSON)
 Map Surrounds	Pelengkap Peta
 Map theme	Tema peta
+Map theme: {name}	Tema peta: {name}
 Map Themes	Tema Peta
 Map Thumbnail	Thumbnail Peta
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Layer ubin peta yang ditambahkan dari sini (WMS, WMTS, ubin peta OGC API, layanan peta) hanya digambar di dalam bentuk layer poligon ini. Layer lain (fitur, coverage, gaya, ubin vektor) tidak dapat diberi mask: layer tersebut ditolak selama mask dipilih.
@@ -3717,6 +3723,7 @@ Name the offline area.	Beri nama area offline.
 name the plugin whose panel to open: {"id": plugin id}	sebutkan plugin yang panelnya akan dibuka: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	Nama menggunakan kolom teks bernama name. Kosongkan jika layer terpilih tidak memiliki kolom seperti itu.
 Names keep up to 200 characters.	Nama dapat memuat hingga 200 karakter.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Menentukan tema tiap halaman seri peta, dibaca dari fitur halaman itu: misalnya kolom berisi nama tema. Jika tidak ada nama, bingkai menampilkan peta apa adanya.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Tidak ada layer yang cocok
 No layers match your search.	Tidak ada layer yang cocok dengan pencarian Anda.
 No legend at this scale.	Tidak ada legenda pada skala ini.
 No map graticule	Tidak ada gratikul peta
+No map themes yet	Belum ada tema peta
 No mask	Tanpa mask
 No matches	Tidak ada yang cocok
 no model '{name}'	tidak ada model '{name}'
@@ -4858,6 +4866,7 @@ Remove Connection	Hapus Koneksi
 Remove Data Source	Hapus Sumber Data
 Remove duplicates	Hapus duplikat
 Remove every guide from this layout.	Hapus semua garis bantu dari tata letak ini.
+Remove expression	Hapus ekspresi
 Remove Extent Indicator	Hapus Indikator Cakupan
 Remove Folder	Hapus Folder
 Remove From Current Selection	Hapus dari Seleksi Saat Ini
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Hapus keyframe terakhir.
 Remove the layer from the map.	Hapus layer dari peta.
 Remove the strokes and draw the symbol's line alone	Hapus goresan dan gambar garis simbol saja
 Remove Them	Hapus
+Remove Theme	Hapus Tema
 Remove this chart	Hapus diagram ini
 Remove this class's own strokes and draw it with the layer's	Hapus goresan milik kelas ini dan gambar dengan goresan layer
 Remove This Row from Selection	Hapus Baris Ini dari Seleksi
@@ -4936,6 +4946,7 @@ Replace (Enter)	Ganti (Enter)
 Replace All	Ganti Semua
 Replace All would make the script larger than 1 MB: nothing was replaced	Ganti Semua akan membuat skrip lebih besar dari 1 MB: tidak ada yang diganti
 Replace every match (one step of Undo)	Ganti setiap kecocokan (satu langkah Urungkan)
+Replace Theme	Ganti Tema
 Replace Web Layer	Ganti Layer Web
 Replaced the saved formula {name}	Mengganti rumus tersimpan {name}
 Replacement	Pengganti
@@ -5017,6 +5028,7 @@ Right half	Separuh kanan
 Right-click a source to add it here	Klik kanan sumber untuk menambahkannya di sini
 Right-click for more	Klik kanan untuk opsi lain
 Right-click to copy a link address	Klik kanan untuk menyalin alamat tautan
+Right-click to remove the expression.	Klik kanan untuk menghapus ekspresi.
 Rightarrow	Rightarrow
 Ring	Cincin
 Ring color	Warna cincin
@@ -5484,6 +5496,7 @@ Set Domain	Atur Domain
 Set Filter	Atur Filter
 Set Geometry	Atur Geometri
 Set how far past the line's ends	Atur seberapa jauh melewati ujung garis
+Set Map theme to (none) to use an expression	Atur Tema peta ke (tidak ada) untuk memakai ekspresi
 Set Map Tool	Atur Alat Peta
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Diatur per fitur dari ekspresi, mis. "pop" / 1e5 atau CASE WHEN … END; warna sebagai '#RRGGBB'. Kosong: milik simbol sendiri.
 Set Scale	Atur Skala
@@ -6342,6 +6355,7 @@ The layer's fills	Isian layer
 The layer's pixels aren't read yet	Piksel layer belum dibaca
 the layer's projected system, else degrees	sistem terproyeksi layer, jika tidak derajat
 The layer's strokes	Goresan layer
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Layer yang ditampilkan bingkai ini, apa pun yang ditampilkan peta. Tema dibuat dengan tombol mata di bagian atas panel Layer.
 The layout is no longer in the project; reopen the dialog for the intended layout.	Tata letak sudah tidak ada di proyek; buka kembali dialog untuk tata letak yang dimaksud.
 The layout the picture was for is no longer open: choose the picture again.	Tata letak tujuan gambar ini tidak lagi terbuka: pilih gambarnya lagi.
 The legend couldn't be loaded.	Legenda tidak dapat dimuat.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	Kolom {field} yang ditambah
 The {n} selected rows	{n} baris yang dipilih
 The {n} waiting after it were left too	{n} yang menunggu setelahnya juga ditinggalkan
 Theme	Tema
+Theme per page (expression)	Tema per halaman (ekspresi)
 Theme {name} loaded and kept at {path}	Tema {name} dimuat dan disimpan di {path}
+Theme {n}	Tema {n}
 there are no unsaved changes to restore	tidak ada perubahan belum disimpan untuk dipulihkan
+There is already a map theme named {name}. To change it, choose Replace Theme.	Sudah ada tema peta bernama {name}. Untuk mengubahnya, pilih Ganti Tema.
 There is no cache folder to keep the installer in.	Tidak ada folder cache untuk menyimpan penginstal.
 There is no expression defined.	Tidak ada ekspresi yang didefinisikan.
 There is no folder for JupyterLab's settings	Tidak ada folder untuk pengaturan JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	Peta ini belum memiliki lay
 This map is in a window of its own	Peta ini ada di jendelanya sendiri
 This map's thumbnail, from an image.	Thumbnail peta ini, dari sebuah gambar.
 This map's thumbnail, from the view.	Thumbnail peta ini, dari tampilan.
+This page: empty → map as it is	Halaman ini: kosong → peta apa adanya
+This page: {theme}	Halaman ini: {theme}
 This platform does not report the system theme	Platform ini tidak melaporkan tema sistem
 This plugin can:	Plugin ini dapat:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Plugin ini berjalan sebagai program di komputer Anda, di luar sandbox RustGIS. Plugin ini dapat melakukan apa pun yang dapat Anda lakukan: membaca dan mengubah file Anda, menggunakan jaringan, dan menjalankan program lain. Pasang hanya jika Anda memercayai pembuatnya.
@@ -7205,6 +7224,7 @@ Use theme color	Gunakan warna tema
 Use value	Gunakan nilai
 Use {code}	Gunakan {code}
 Use {zone}	Gunakan {zone}
+Used once the layout has a map series.	Dipakai setelah tata letak memiliki seri peta.
 User	Pengguna
 Username	Nama pengguna
 Username and password	Nama pengguna dan kata sandi
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (ubin bertanggal)
 {name} (download)	{name} (unduh)
 {name} (downloading…)	{name} (mengunduh…)
+{name} (not found)	{name} (tidak ditemukan)
 {name} (not in the layer)	{name} (tidak ada di layer)
 {name} (not in the map)	{name} (tidak ada di peta)
 {name} (not installed)	{name} (tidak terpasang)

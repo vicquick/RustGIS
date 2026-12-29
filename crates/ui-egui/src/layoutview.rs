@@ -33,6 +33,9 @@ mod snap;
 mod table_tests;
 #[cfg(test)]
 mod tests;
+pub(crate) mod theme_expression;
+#[cfg(test)]
+mod theme_tests;
 mod window;
 #[cfg(test)]
 mod window_tests;

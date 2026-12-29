@@ -380,6 +380,7 @@ Add Keyframe	საკვანძო კადრის დამატებ�
 Add Label Class	წარწერის კლასის დამატება
 Add Layer File	ფენის ფაილის დამატება
 Add Layer from URL	ფენის დამატება URL-იდან
+Add Map Theme	რუკის თემის დამატება
 Add Mark	ნიშნის დამატება
 Add more with plugins:	დაამატეთ მეტი დანამატებით:
 Add Open Data	ღია მონაცემების დამატება
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	ბრაუზერში ფ
 Add the item's bands as one image, for the part of the map in view	ელემენტის არხების დამატება ერთ გამოსახულებად რუკის ხილული ნაწილისთვის
 Add the key of a layer coloured by two variables: a grid of its class colours.	ორი ცვლადით შეფერილი ფენის ლეგენდის დამატება: მისი კლასების ფერების ბადე.
 Add The National Map Service	The National Map-ის სერვისის დამატება
+Add Theme…	თემის დამატება…
 Add this asset to the map	ამ აქტივის რუკაზე დამატება
 Add this GeoTIFF to the map	ამ GeoTIFF-ის რუკაზე დამატება
 Add this index for the part of the map in view, and remember the formula	ამ ინდექსის დამატება რუკის ხილული ნაწილისთვის და ფორმულის დამახსოვრება
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	წრის ზომების რედაქტი�
 Edit Connection	კავშირის რედაქტირება
 Edit Connection…	კავშირის რედაქტირება…
 Edit Description	აღწერის რედაქტირება
+Edit Expression…	გამოსახულების რედაქტირება…
 Edit GeoPackage Table	GeoPackage-ის ცხრილის რედაქტირება
 Edit GeoPackage Table…	GeoPackage-ის ცხრილის რედაქტირება…
 Edit Graphic	გრაფიკის რედაქტირება
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	ტოვებს ორი პოლიგონური ფენის იმ ნაწილებს, რომლებსაც მხოლოდ ერთი მათგანი ფარავს, იმ ფენის ატრიბუტებით.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	ინახავს ტოკენს სისტემის მონაცემთა საცავში, რათა RustGIS-ის ხელახლა გაშვებისას ხელმისაწვდომი იყოს. მოუნიშნავისას ადრე დამახსოვრებული ტოკენი იშლება სხვის შენახვისას.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	ინახავს მომხმარებლის სახელს და პაროლს სისტემის ავტორიზაციის მონაცემთა საცავში, რათა RustGIS ხელახლა გაშვებისას თავად შევიდეს. არ არის განკუთვნილი ორფაქტორიანი ავთენტიფიკაციის მქონე ანგარიშისთვის. მოუნიშნავისას ადრე დამახსოვრებული შესვლა წაიშლება, როცა შეხვალთ.
+Keeps which layers the map shows now under this name.	ამ სახელით ინახავს ფენებს, რომლებსაც რუკა ახლა აჩვენებს.
 Kept in the order you give them, with ▲ and ▼	ინახება თქვენ მიერ მიცემული რიგით, ▲ და ▼ ღილაკებით
 Kernel Density	ბირთვის სიმჭიდროვე
 Kernel Type	ბირთვის ტიპი
@@ -3472,6 +3476,7 @@ Map Extent	რუკის ფარგლები
 Map extent	რუკის ფარგლები
 Map File	რუკის ფაილი
 Map Frame	რუკის ჩარჩო
+Map Frame Theme	რუკის ჩარჩოს თემა
 Map Frames	რუკის ჩარჩოები
 Map frames per second (live while the map moves)	რუკის კადრები წამში (ცოცხლად, რუკის მოძრაობისას)
 Map graticule	რუკის გრატიკულა
@@ -3488,6 +3493,7 @@ Map series page name	რუკების სერიის გვერდი
 Map style (JSON)	რუკის სტილი (JSON)
 Map Surrounds	რუკის გარშემო ელემენტები
 Map theme	რუკის თემა
+Map theme: {name}	რუკის თემა: {name}
 Map Themes	რუკის თემები
 Map Thumbnail	რუკის მინიატურა
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	აქედან დამატებული რუკის ფილების ფენები (WMS, WMTS, OGC API რუკის ფილები, რუკის სერვისები) მხოლოდ ამ პოლიგონური ფენის ფიგურების შიგნით იხატება. სხვა ფენებს (ობიექტები, დაფარვები, სტილები, ვექტორული ფილები) ნიღაბი ვერ დაედება: სანამ ნიღაბი არჩეულია, ისინი უარყოფილია.
@@ -3717,6 +3723,7 @@ Name the offline area.	დაარქვით სახელი ოფლა�
 name the plugin whose panel to open: {"id": plugin id}	მიუთითეთ მოდული, რომლის პანელიც უნდა გაიხსნას: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	სახელი იყენებს ტექსტურ ველს სახელად name. დატოვეთ ცარიელი, თუ არჩეულ ფენას ასეთი ველი არ აქვს.
 Names keep up to 200 characters.	სახელები ინახავს 200 სიმბოლომდე.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	განსაზღვრავს რუკების სერიის თითოეული გვერდის თემას გვერდის ობიექტის მიხედვით: მაგალითად, თემების სახელების ველი. თუ სახელს არ იძლევა, ჩარჩო რუკას უცვლელად აჩვენებს.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	შესაბამისი ფენები არ არ�
 No layers match your search.	თქვენს ძიებას არცერთი ფენა არ შეესაბამება.
 No legend at this scale.	ამ მასშტაბზე ლეგენდა არ არის.
 No map graticule	რუკის გრატიკულის გარეშე
+No map themes yet	რუკის თემები ჯერ არ არის
 No mask	მასკის გარეშე
 No matches	შესაბამისი არაფერია
 no model '{name}'	მოდელი '{name}' არ არის
@@ -4858,6 +4866,7 @@ Remove Connection	კავშირის წაშლა
 Remove Data Source	მონაცემთა წყაროს ამოშლა
 Remove duplicates	დუბლიკატების წაშლა
 Remove every guide from this layout.	ამ განლაგებიდან ყველა დამხმარე ხაზის ამოშლა.
+Remove expression	გამოსახულების ამოშლა
 Remove Extent Indicator	ფარგლების ინდიკატორის წაშლა
 Remove Folder	საქაღალდის ამოშლა
 Remove From Current Selection	მიმდინარე მონიშვნიდან ამოშლა
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	ბოლო საკვანძო კადრი�
 Remove the layer from the map.	ფენის ამოშლა რუკიდან.
 Remove the strokes and draw the symbol's line alone	შტრიხების წაშლა და მხოლოდ სიმბოლოს ხაზის დახატვა
 Remove Them	ამოშლა
+Remove Theme	თემის ამოშლა
 Remove this chart	ამ დიაგრამის ამოშლა
 Remove this class's own strokes and draw it with the layer's	ამ კლასის საკუთარი შტრიხების ამოშლა და მისი ფენის შტრიხებით დახატვა
 Remove This Row from Selection	ამ სტრიქონის მონიშვნიდან ამოშლა
@@ -4936,6 +4946,7 @@ Replace (Enter)	ჩანაცვლება (Enter)
 Replace All	ყველას ჩანაცვლება
 Replace All would make the script larger than 1 MB: nothing was replaced	ყველას ჩანაცვლება სკრიპტს 1 MB-ზე დიდს გახდიდა: არაფერი ჩანაცვლდა
 Replace every match (one step of Undo)	ყველა დამთხვევის ჩანაცვლება (გაუქმების ერთი ნაბიჯი)
+Replace Theme	თემის ჩანაცვლება
 Replace Web Layer	ვებ ფენის ჩანაცვლება
 Replaced the saved formula {name}	შენახული ფორმულა {name} ჩანაცვლდა
 Replacement	შემცვლელი
@@ -5017,6 +5028,7 @@ Right half	მარჯვენა ნახევარი
 Right-click a source to add it here	დააწკაპუნეთ წყაროზე მარჯვენა ღილაკით, რომ აქ დაამატოთ
 Right-click for more	მეტისთვის დააწკაპუნეთ მარჯვენა ღილაკით
 Right-click to copy a link address	ბმულის მისამართის დასაკოპირებლად დააწკაპუნეთ მარჯვენა ღილაკით
+Right-click to remove the expression.	გამოსახულების ამოსაშლელად დააწკაპუნეთ მარჯვენა ღილაკით.
 Rightarrow	Rightarrow
 Ring	რგოლი
 Ring color	რგოლის ფერი
@@ -5484,6 +5496,7 @@ Set Domain	დომენის დაყენება
 Set Filter	ფილტრის დაყენება
 Set Geometry	გეომეტრიის დაყენება
 Set how far past the line's ends	რამდენად გასცდეს ხაზის ბოლოებს
+Set Map theme to (none) to use an expression	გამოსახულების გამოსაყენებლად რუკის თემად აირჩიეთ (არცერთი)
 Set Map Tool	რუკის ხელსაწყოს დაყენება
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	თითო ობიექტზე დგინდება გამოსახულებით, მაგ. "pop" / 1e5 ან CASE WHEN … END; ფერები '#RRGGBB' სახით. ცარიელი: სიმბოლოს საკუთარი.
 Set Scale	მასშტაბის დაყენება
@@ -6342,6 +6355,7 @@ The layer's fills	ფენის შევსებები
 The layer's pixels aren't read yet	ფენის პიქსელები ჯერ არ არის წაკითხული
 the layer's projected system, else degrees	ფენის დაპროექტებული სისტემა, სხვა შემთხვევაში გრადუსები
 The layer's strokes	ფენის შტრიხები
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	ფენები, რომლებსაც ეს ჩარჩო აჩვენებს, მიუხედავად იმისა, რას აჩვენებს რუკა. თემები იქმნება თვალის ღილაკით ფენების პანელის თავში.
 The layout is no longer in the project; reopen the dialog for the intended layout.	განლაგება პროექტში აღარ არის; ხელახლა გახსენით დიალოგი სასურველი განლაგებისთვის.
 The layout the picture was for is no longer open: choose the picture again.	განლაგება, რომლისთვისაც სურათი იყო განკუთვნილი, აღარ არის გახსნილი: აირჩიეთ სურათი ხელახლა.
 The legend couldn't be loaded.	ლეგენდა ვერ ჩაიტვირთა.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	მისთვის დ�
 The {n} selected rows	{n} არჩეული სტრიქონი
 The {n} waiting after it were left too	მის შემდეგ მომლოდინე {n} ასევე მიტოვებულია
 Theme	თემა
+Theme per page (expression)	თემა გვერდის მიხედვით (გამოსახულება)
 Theme {name} loaded and kept at {path}	თემა {name} ჩაიტვირთა და შენახულია მისამართზე {path}
+Theme {n}	თემა {n}
 there are no unsaved changes to restore	აღსადგენი შეუნახავი ცვლილებები არ არის
+There is already a map theme named {name}. To change it, choose Replace Theme.	რუკის თემა სახელით {name} უკვე არსებობს. მის შესაცვლელად აირჩიეთ „თემის ჩანაცვლება“.
 There is no cache folder to keep the installer in.	ინსტალერის შესანახი ქეშის საქაღალდე არ არის.
 There is no expression defined.	გამოსახულება არ არის განსაზღვრული.
 There is no folder for JupyterLab's settings	JupyterLab-ის პარამეტრების საქაღალდე არ არის
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	ამ რუკას ჯ�
 This map is in a window of its own	ეს რუკა ცალკე ფანჯარაშია
 This map's thumbnail, from an image.	ამ რუკის მინიატურა სურათიდან.
 This map's thumbnail, from the view.	ამ რუკის მინიატურა ხედიდან.
+This page: empty → map as it is	ეს გვერდი: ცარიელი → რუკა უცვლელად
+This page: {theme}	ეს გვერდი: {theme}
 This platform does not report the system theme	ეს პლატფორმა არ აცნობებს სისტემის თემას
 This plugin can:	ამ დანამატს შეუძლია:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	ეს დანამატი მუშაობს როგორც პროგრამა თქვენს კომპიუტერზე, RustGIS-ის იზოლირებული გარემოს გარეთ. მას შეუძლია ყველაფერი, რაც თქვენ შეგიძლიათ: თქვენი ფაილების წაკითხვა და შეცვლა, ქსელის გამოყენება და სხვა პროგრამების გაშვება. დააინსტალირეთ მხოლოდ მაშინ, თუ მის ავტორს ენდობით.
@@ -7205,6 +7224,7 @@ Use theme color	თემის ფერის გამოყენება
 Use value	მნიშვნელობის გამოყენება
 Use {code}	{code}-ის გამოყენება
 Use {zone}	{zone}-ის გამოყენება
+Used once the layout has a map series.	გამოიყენება, როცა მაკეტს რუკების სერია აქვს.
 User	მომხმარებელი
 Username	მომხმარებლის სახელი
 Username and password	მომხმარებლის სახელი და პაროლი
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (დათარიღებული ფილები)
 {name} (download)	{name} (ჩამოტვირთვა)
 {name} (downloading…)	{name} (იტვირთება…)
+{name} (not found)	{name} (ვერ მოიძებნა)
 {name} (not in the layer)	{name} (ფენაში არ არის)
 {name} (not in the map)	{name} (რუკაზე არ არის)
 {name} (not installed)	{name} (დაყენებული არ არის)

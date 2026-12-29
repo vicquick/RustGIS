@@ -382,6 +382,7 @@ Add Keyframe	添加关键帧
 Add Label Class	添加标注类
 Add Layer File	添加图层文件
 Add Layer from URL	从 URL 添加图层
+Add Map Theme	添加地图主题
 Add Mark	添加标记
 Add more with plugins:	通过插件添加更多：
 Add Open Data	添加开放数据
@@ -432,6 +433,7 @@ Add the file again with Add Data in the browser.	在浏览器中，请使用“�
 Add the item's bands as one image, for the part of the map in view	将该条目的多个波段合成为一幅影像，添加到当前地图范围
 Add the key of a layer coloured by two variables: a grid of its class colours.	为按两个变量着色的图层添加图例：由各类颜色组成的格网。
 Add The National Map Service	添加 The National Map 服务
+Add Theme…	添加主题…
 Add this asset to the map	将此资产添加到地图
 Add this GeoTIFF to the map	将此 GeoTIFF 添加到地图
 Add this index for the part of the map in view, and remember the formula	为当前地图视野内的区域添加此指数，并记住该公式
@@ -2040,6 +2042,7 @@ Edit Circle Dimensions	编辑圆形尺寸
 Edit Connection	编辑连接
 Edit Connection…	编辑连接…
 Edit Description	编辑描述
+Edit Expression…	编辑表达式…
 Edit GeoPackage Table	编辑 GeoPackage 表
 Edit GeoPackage Table…	编辑 GeoPackage 表…
 Edit Graphic	编辑图形
@@ -3108,6 +3111,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	保留两个多边形图层中仅一方覆盖的部分，并带有该图层的属性。
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	将令牌保存在系统凭据存储中，以便 RustGIS 再次启动时仍可使用。取消勾选后，保存其他令牌时会删除之前记住的令牌。
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	将用户名和密码保存在系统凭据存储中，以便 RustGIS 下次启动时自动登录。启用双重身份验证的账户不适用。取消勾选后，本次登录时将删除之前记住的登录信息。
+Keeps which layers the map shows now under this name.	以此名称保存地图当前显示的图层。
 Kept in the order you give them, with ▲ and ▼	保持您用 ▲ 和 ▼ 指定的顺序
 Kernel Density	核密度
 Kernel Type	核类型
@@ -3482,6 +3486,7 @@ Map Extent	地图范围
 Map extent	地图范围
 Map File	地图文件
 Map Frame	地图框
+Map Frame Theme	地图框主题
 Map Frames	地图框
 Map frames per second (live while the map moves)	地图每秒帧数（地图移动时实时显示）
 Map graticule	地图经纬网
@@ -3498,6 +3503,7 @@ Map series page name	地图系列页面名称
 Map style (JSON)	地图样式 (JSON)
 Map Surrounds	地图整饰要素
 Map theme	地图主题
+Map theme: {name}	地图主题：{name}
 Map Themes	地图主题
 Map Thumbnail	地图缩略图
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	从此处添加的地图瓦片图层（WMS、WMTS、OGC API 地图瓦片、地图服务）仅在此面图层的形状内绘制。其他图层（要素、覆盖数据、样式、矢量瓦片）无法掩膜：选择了掩膜时会拒绝添加它们。
@@ -3728,6 +3734,7 @@ Name the offline area.	请为离线区域命名。
 name the plugin whose panel to open: {"id": plugin id}	请指定要打开其面板的插件：{"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	名称使用名为 name 的文本字段。如果所选图层没有该字段，请留空。
 Names keep up to 200 characters.	名称最多保留 200 个字符。
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	根据每页的要素给出地图系列各页的主题，例如存放主题名称的字段。未给出名称时，地图框按原样显示地图。
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3910,6 +3917,7 @@ No layers match	没有匹配的图层
 No layers match your search.	没有与搜索匹配的图层。
 No legend at this scale.	此比例尺下没有图例。
 No map graticule	无地图经纬网
+No map themes yet	暂无地图主题
 No mask	无掩膜
 No matches	无匹配项
 no model '{name}'	没有模型“{name}”
@@ -4872,6 +4880,7 @@ Remove Connection	移除连接
 Remove Data Source	移除数据源
 Remove duplicates	删除重复项
 Remove every guide from this layout.	从此布局中移除所有参考线。
+Remove expression	移除表达式
 Remove Extent Indicator	移除范围指示器
 Remove Folder	移除文件夹
 Remove From Current Selection	从当前选择中移除
@@ -4900,6 +4909,7 @@ Remove the last keyframe.	移除最后一个关键帧。
 Remove the layer from the map.	从地图中移除图层。
 Remove the strokes and draw the symbol's line alone	移除描边，仅绘制符号自身的线
 Remove Them	删除它们
+Remove Theme	移除主题
 Remove this chart	删除此图表
 Remove this class's own strokes and draw it with the layer's	移除此类自身的描边，改用图层的描边绘制
 Remove This Row from Selection	从选择中移除此行
@@ -4950,6 +4960,7 @@ Replace (Enter)	替换（Enter）
 Replace All	全部替换
 Replace All would make the script larger than 1 MB: nothing was replaced	全部替换会使脚本超过 1 MB：未替换任何内容
 Replace every match (one step of Undo)	替换每个匹配项（撤销为一步）
+Replace Theme	替换主题
 Replace Web Layer	替换 Web 图层
 Replaced the saved formula {name}	已替换保存的公式 {name}
 Replacement	替换路径
@@ -5032,6 +5043,7 @@ Right half	右半
 Right-click a source to add it here	右键单击数据源即可添加到此处
 Right-click for more	右键单击查看更多
 Right-click to copy a link address	右键单击以复制链接地址
+Right-click to remove the expression.	右键单击可移除表达式。
 Rightarrow	Rightarrow
 Ring	圆环
 Ring color	圆环颜色
@@ -5501,6 +5513,7 @@ Set Domain	设置属性域
 Set Filter	设置筛选器
 Set Geometry	设置几何
 Set how far past the line's ends	设置超出线条两端的距离
+Set Map theme to (none) to use an expression	将“地图主题”设为（无）才能使用表达式
 Set Map Tool	设置地图工具
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	根据表达式按要素设置，例如 "pop" / 1e5 或 CASE WHEN … END；颜色为 '#RRGGBB'。留空：使用符号自身的值。
 Set Scale	设置比例尺
@@ -6361,6 +6374,7 @@ The layer's fills	图层的填充
 The layer's pixels aren't read yet	尚未读取该图层的像素
 the layer's projected system, else degrees	图层的投影坐标系，否则为度
 The layer's strokes	图层的描边
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	此地图框显示的图层，与地图当前显示的内容无关。使用图层窗格顶部的眼睛按钮创建主题。
 The layout is no longer in the project; reopen the dialog for the intended layout.	该布局已不在工程中；请为目标布局重新打开对话框。
 The layout the picture was for is no longer open: choose the picture again.	该图片所属的布局已关闭：请重新选择图片。
 The legend couldn't be loaded.	无法加载图例。
@@ -6753,8 +6767,11 @@ The {field} field added for it was taken away again.	为其添加的 {field} 字
 The {n} selected rows	选中的 {n} 行
 The {n} waiting after it were left too	排在其后等待的 {n} 个也已放弃
 Theme	主题
+Theme per page (expression)	每页主题（表达式）
 Theme {name} loaded and kept at {path}	已加载主题 {name} 并保存在 {path}
+Theme {n}	主题 {n}
 there are no unsaved changes to restore	没有可恢复的未保存更改
+There is already a map theme named {name}. To change it, choose Replace Theme.	已有名为 {name} 的地图主题。要更改它，请选择“替换主题”。
 There is no cache folder to keep the installer in.	没有可用于保存安装程序的缓存文件夹。
 There is no expression defined.	未定义表达式。
 There is no folder for JupyterLab's settings	没有可用于保存 JupyterLab 设置的文件夹
@@ -6862,6 +6879,8 @@ This map has no layers yet. Add Data puts one on it.	此地图还没有图层。
 This map is in a window of its own	此地图在单独的窗口中
 This map's thumbnail, from an image.	此地图的缩略图，来自图像。
 This map's thumbnail, from the view.	此地图的缩略图，来自视图。
+This page: empty → map as it is	此页：空 → 按地图原样显示
+This page: {theme}	此页：{theme}
 This platform does not report the system theme	此平台不报告系统主题
 This plugin can:	此插件可以：
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	此插件作为程序在您的计算机上运行，位于 RustGIS 沙箱之外。它能做您能做的任何事：读取和更改您的文件、使用网络以及运行其他程序。请仅在信任其作者时安装。
@@ -7225,6 +7244,7 @@ Use theme color	使用主题颜色
 Use value	使用固定值
 Use {code}	使用 {code}
 Use {zone}	使用 {zone}
+Used once the layout has a map series.	布局具有地图系列后才会使用。
 User	用户
 Username	用户名
 Username and password	用户名和密码
@@ -7769,6 +7789,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name}（按日期组织的瓦片）
 {name} (download)	{name}（需下载）
 {name} (downloading…)	{name}（正在下载…）
+{name} (not found)	{name}（未找到）
 {name} (not in the layer)	{name}（图层中不存在）
 {name} (not in the map)	{name}（不在地图中）
 {name} (not installed)	{name}（未安装）

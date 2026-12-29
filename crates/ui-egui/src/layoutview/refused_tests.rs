@@ -7,9 +7,10 @@ use serde_json::json;
 
 /// The Format pane of element `id` of layout `li`, run as the app does: the pane, then the end of
 /// the frame ([`super::save_drafts`]).
-fn format_harness(mut app: RustGisApp, li: usize, id: u32) -> egui_kittest::Harness<'static, RustGisApp> {
+pub(super) fn format_harness(mut app: RustGisApp, li: usize, id: u32) -> egui_kittest::Harness<'static, RustGisApp> {
     app.layout.selected = Some(id);
-    let mut h = egui_kittest::Harness::builder().with_size(vec2(420.0, 1600.0)).build_ui_state(
+    let fonts = |ctx: &egui::Context| crate::theme::install_fonts(ctx, &[], None);
+    let mut h = egui_kittest::Harness::builder().with_size(vec2(420.0, 1600.0)).with_context_setup(fonts).build_ui_state(
         move |ui, app: &mut RustGisApp| {
             let layout = app.session.project.layouts[li].clone();
             egui::ScrollArea::vertical().show(ui, |ui| super::properties(app, ui, &layout, li));

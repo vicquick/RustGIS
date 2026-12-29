@@ -90,6 +90,7 @@ mod layoutview;
 mod localagents;
 mod mapgpu;
 mod mapmenu;
+mod mapthemes;
 mod mapview;
 mod markerimages;
 mod markerpick;
@@ -9687,6 +9688,11 @@ impl RustGisApp {
                         return Ok(Value::Null);
                     }
                     self.dialogs.open_on_layer(which, &self.session, id)?;
+                    return Ok(Value::Null);
+                }
+                // A map frame's theme expression, opened from the Format pane.
+                if which == "themeExpression" {
+                    layoutview::theme_expression::open(self, p)?;
                     return Ok(Value::Null);
                 }
                 self.dialogs.open(which, &self.session)?;

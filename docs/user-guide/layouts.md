@@ -1986,6 +1986,29 @@ is still present but has no features, an all-pages PDF export is refused without
 or offering a download. Add or restore index features, turn the series off, or use
 `"allPages":false` to export the current page.
 
+### Themes by page in a map series
+
+A map frame can follow a map theme (**Map theme** in the Format pane, above). In a map
+series, the **ε** button beside that list picks the theme page by page instead: it opens an
+[expression](expressions.md) read on the page's feature of the index layer, such as a text field
+`theme` holding theme names, or `if(kind = 'detail', 'Detail', 'Overview')`. The dialog has buttons for
+the layer's fields, operators and functions, and refuses an expression the index layer can't read with
+the reason. On a page where it gives nothing, the frame shows the map as it is; to show a theme there,
+name it in the expression: `coalesce(theme, 'Overview')`. Every page of an exported PDF follows the
+theme its own feature names. A theme that names [styles](maps.md#map-themes) draws the frame's
+layers in them, the map keeping its own.
+
+A frame follows a theme or an expression. The **ε** button works while **Map theme** is **None (as the map)**. With an
+expression set the button is highlighted and the list shows the expression; the line under them says
+which theme the page shown gets. Right-click the button, or choose **Remove expression** in the dialog,
+to take it off. Picking a theme in the list takes it off too. Without a map series the expression is
+kept but not used.
+
+```text
+layout.frameThemeExpression={"frame":"Map Frame","expression":"theme"}
+layout.frameThemeExpression={"frame":"Map Frame","expression":null}
+```
+
 ### Mark the page's own feature
 
 Set [Symbols by Expression](cartography.md#symbols-by-expression) on the index layer. Use

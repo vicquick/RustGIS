@@ -380,6 +380,7 @@ Add Keyframe	Ajouter une image clé
 Add Label Class	Ajouter une classe d'étiquettes
 Add Layer File	Ajouter un fichier de couche
 Add Layer from URL	Ajouter une couche depuis une URL
+Add Map Theme	Ajouter un thème de carte
 Add Mark	Ajouter une marque
 Add more with plugins:	Ajoutez-en d'autres avec des extensions :
 Add Open Data	Ajouter des données ouvertes
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	Ajoutez à nouveau le fichier a
 Add the item's bands as one image, for the part of the map in view	Ajouter les bandes de l'élément comme une seule image, pour la partie de la carte affichée
 Add the key of a layer coloured by two variables: a grid of its class colours.	Ajouter la légende d'une couche colorée selon deux variables : une grille des couleurs de ses classes.
 Add The National Map Service	Ajouter un service The National Map
+Add Theme…	Ajouter un thème…
 Add this asset to the map	Ajouter cet asset à la carte
 Add this GeoTIFF to the map	Ajouter ce GeoTIFF à la carte
 Add this index for the part of the map in view, and remember the formula	Ajouter cet indice pour la partie visible de la carte et mémoriser la formule
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Modifier les dimensions du cercle
 Edit Connection	Modifier la connexion
 Edit Connection…	Modifier la connexion…
 Edit Description	Modifier la description
+Edit Expression…	Modifier l'expression…
 Edit GeoPackage Table	Modifier une table GeoPackage
 Edit GeoPackage Table…	Modifier une table GeoPackage…
 Edit Graphic	Modifier le graphique
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	Conserve les parties de deux couches de polygones que seule l'une d'elles recouvre, avec les attributs de cette couche.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Conserve le jeton dans le magasin d'identifiants du système, pour qu'il soit présent au prochain démarrage de RustGIS. Si la case est décochée, un jeton déjà mémorisé est supprimé lorsque vous en enregistrez un autre.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Conserve le nom d'utilisateur et le mot de passe dans le magasin d'identifiants du système, pour que RustGIS se connecte tout seul à son prochain démarrage. Pas pour un compte avec authentification à deux facteurs. Si la case est décochée, une connexion déjà mémorisée est supprimée lorsque vous vous connectez.
+Keeps which layers the map shows now under this name.	Conserve sous ce nom les couches que la carte affiche actuellement.
 Kept in the order you give them, with ▲ and ▼	Gardées dans l'ordre que vous leur donnez, avec ▲ et ▼
 Kernel Density	Densité de noyau
 Kernel Type	Type de noyau
@@ -3472,6 +3476,7 @@ Map Extent	Étendue de la carte
 Map extent	Étendue de la carte
 Map File	Fichier de carte
 Map Frame	Bloc de carte
+Map Frame Theme	Thème du bloc de carte
 Map Frames	Blocs de carte
 Map frames per second (live while the map moves)	Images de la carte par seconde (en direct pendant que la carte bouge)
 Map graticule	Graticule de la carte
@@ -3488,6 +3493,7 @@ Map series page name	Nom de la page de série de cartes
 Map style (JSON)	Style de carte (JSON)
 Map Surrounds	Habillage de la carte
 Map theme	Thème de carte
+Map theme: {name}	Thème de carte : {name}
 Map Themes	Thèmes de carte
 Map Thumbnail	Miniature de la carte
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Les couches de tuiles de carte ajoutées d'ici (WMS, WMTS, tuiles de carte OGC API, services de cartes) ne sont dessinées qu'à l'intérieur des formes de cette couche de polygones. Les autres couches (entités, couvertures, styles, tuiles vectorielles) ne peuvent pas être masquées : elles sont refusées tant qu'un masque est choisi.
@@ -3717,6 +3723,7 @@ Name the offline area.	Nommez la zone hors ligne.
 name the plugin whose panel to open: {"id": plugin id}	indiquez l'extension dont ouvrir le panneau : {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	Le nom utilise un champ texte appelé name. Laissez-le vide si la couche sélectionnée n'a pas un tel champ.
 Names keep up to 200 characters.	Les noms conservent jusqu'à 200 caractères.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Donne le thème de chaque page de la série de cartes, évalué sur l'entité de la page : un champ de noms de thèmes, par exemple. Sans nom, le bloc affiche la carte telle quelle.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Aucune couche ne correspond
 No layers match your search.	Aucune couche ne correspond à votre recherche.
 No legend at this scale.	Aucune légende à cette échelle.
 No map graticule	Aucun graticule de carte
+No map themes yet	Aucun thème de carte pour l'instant
 No mask	Aucun masque
 No matches	Aucune correspondance
 no model '{name}'	aucun modèle « {name} »
@@ -4858,6 +4866,7 @@ Remove Connection	Supprimer la connexion
 Remove Data Source	Supprimer la source de données
 Remove duplicates	Supprimer les doublons
 Remove every guide from this layout.	Retirer tous les repères de cette mise en page.
+Remove expression	Supprimer l'expression
 Remove Extent Indicator	Supprimer l'indicateur d'emprise
 Remove Folder	Supprimer le dossier
 Remove From Current Selection	Supprimer de la sélection courante
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Supprimer la dernière image clé.
 Remove the layer from the map.	Supprimer la couche de la carte.
 Remove the strokes and draw the symbol's line alone	Supprimer les traits et dessiner uniquement la ligne du symbole
 Remove Them	Les supprimer
+Remove Theme	Supprimer un thème
 Remove this chart	Supprimer ce graphique
 Remove this class's own strokes and draw it with the layer's	Supprimer les traits propres à cette classe et la dessiner avec ceux de la couche
 Remove This Row from Selection	Retirer cette ligne de la sélection
@@ -4936,6 +4946,7 @@ Replace (Enter)	Remplacer (Enter)
 Replace All	Tout remplacer
 Replace All would make the script larger than 1 MB: nothing was replaced	Tout remplacer rendrait le script plus grand que 1 Mo : rien n'a été remplacé
 Replace every match (one step of Undo)	Remplacer chaque correspondance (une seule étape d'annulation)
+Replace Theme	Remplacer un thème
 Replace Web Layer	Remplacer la couche web
 Replaced the saved formula {name}	Formule enregistrée {name} remplacée
 Replacement	Remplacement
@@ -5017,6 +5028,7 @@ Right half	Moitié droite
 Right-click a source to add it here	Clic droit sur une source pour l'ajouter ici
 Right-click for more	Clic droit pour plus d'options
 Right-click to copy a link address	Clic droit pour copier l'adresse d'un lien
+Right-click to remove the expression.	Clic droit pour supprimer l'expression.
 Rightarrow	Rightarrow
 Ring	Anneau
 Ring color	Couleur de l'anneau
@@ -5484,6 +5496,7 @@ Set Domain	Définir le domaine
 Set Filter	Définir le filtre
 Set Geometry	Définir la géométrie
 Set how far past the line's ends	Définir jusqu'où au-delà des extrémités de la ligne
+Set Map theme to (none) to use an expression	Choisissez (aucun) pour Thème de carte afin d'utiliser une expression
 Set Map Tool	Définir l'outil cartographique
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Défini par entité à partir d'une expression, p. ex. "pop" / 1e5 ou CASE WHEN … END ; couleurs sous la forme '#RRGGBB'. Vide : la valeur propre du symbole.
 Set Scale	Définir l'échelle
@@ -6342,6 +6355,7 @@ The layer's fills	Les remplissages de la couche
 The layer's pixels aren't read yet	Les pixels de la couche ne sont pas encore lus
 the layer's projected system, else degrees	le système projeté de la couche, sinon des degrés
 The layer's strokes	Les traits de la couche
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Les couches affichées par ce bloc, quoi que montre la carte. Les thèmes se créent avec le bouton en forme d'œil en haut du volet Couches.
 The layout is no longer in the project; reopen the dialog for the intended layout.	La mise en page n'est plus dans le projet ; rouvrez la boîte de dialogue pour la mise en page voulue.
 The layout the picture was for is no longer open: choose the picture again.	La mise en page à laquelle l'image était destinée n'est plus ouverte : choisissez l'image à nouveau.
 The legend couldn't be loaded.	La légende n'a pas pu être chargée.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	Le champ {field} ajouté po
 The {n} selected rows	Les {n} lignes sélectionnées
 The {n} waiting after it were left too	Les {n} lectures en attente après elle ont aussi été abandonnées
 Theme	Thème
+Theme per page (expression)	Thème par page (expression)
 Theme {name} loaded and kept at {path}	Thème {name} chargé et conservé dans {path}
+Theme {n}	Thème {n}
 there are no unsaved changes to restore	il n'y a aucune modification non enregistrée à restaurer
+There is already a map theme named {name}. To change it, choose Replace Theme.	Il existe déjà un thème de carte nommé {name}. Pour le modifier, choisissez Remplacer un thème.
 There is no cache folder to keep the installer in.	Il n'y a pas de dossier de cache où conserver le programme d'installation.
 There is no expression defined.	Aucune expression n'est définie.
 There is no folder for JupyterLab's settings	Il n'y a pas de dossier pour les paramètres de JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	Cette carte n'a pas encore 
 This map is in a window of its own	Cette carte est dans sa propre fenêtre
 This map's thumbnail, from an image.	La miniature de cette carte, à partir d'une image.
 This map's thumbnail, from the view.	La miniature de cette carte, à partir de la vue.
+This page: empty → map as it is	Cette page : vide → carte telle quelle
+This page: {theme}	Cette page : {theme}
 This platform does not report the system theme	Cette plateforme n'indique pas le thème du système
 This plugin can:	Cette extension peut :
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Cette extension s'exécute comme un programme sur votre ordinateur, en dehors du bac à sable de RustGIS. Elle peut faire tout ce que vous pouvez faire : lire et modifier vos fichiers, utiliser le réseau et lancer d'autres programmes. Ne l'installez que si vous faites confiance à son auteur.
@@ -7205,6 +7224,7 @@ Use theme color	Utiliser la couleur du thème
 Use value	Utiliser la valeur
 Use {code}	Utiliser {code}
 Use {zone}	Utiliser {zone}
+Used once the layout has a map series.	Utilisé dès que la mise en page a une série de cartes.
 User	Utilisateur
 Username	Nom d'utilisateur
 Username and password	Nom d'utilisateur et mot de passe
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (tuiles datées)
 {name} (download)	{name} (téléchargement)
 {name} (downloading…)	{name} (téléchargement en cours…)
+{name} (not found)	{name} (introuvable)
 {name} (not in the layer)	{name} (absent de la couche)
 {name} (not in the map)	{name} (pas dans la carte)
 {name} (not installed)	{name} (non installé)

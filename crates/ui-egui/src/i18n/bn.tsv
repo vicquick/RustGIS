@@ -391,6 +391,7 @@ Add Keyframe	Keyframe যোগ করুন
 Add Label Class	Label class যোগ করুন
 Add Layer File	Layer file যোগ করুন
 Add Layer from URL	URL থেকে লেয়ার যোগ করুন
+Add Map Theme	মানচিত্রের থিম যোগ করুন
 Add Mark	মার্ক যোগ করুন
 Add more with plugins:	প্লাগইন দিয়ে আরও যোগ করুন:
 Add Open Data	Open Data যোগ করুন
@@ -441,6 +442,7 @@ Add the file again with Add Data in the browser.	ব্রাউজারে “
 Add the item's bands as one image, for the part of the map in view	দৃশ্যমান মানচিত্রের অংশের জন্য আইটেমের ব্যান্ডগুলো একটি ছবি হিসেবে যোগ করুন
 Add the key of a layer coloured by two variables: a grid of its class colours.	দুটি চলক অনুযায়ী রং করা লেয়ারের কী যোগ করুন: এর শ্রেণির রঙের একটি গ্রিড।
 Add The National Map Service	The National Map Service যোগ করুন
+Add Theme…	থিম যোগ করুন…
 Add this asset to the map	এই asset মানচিত্রে যোগ করুন
 Add this GeoTIFF to the map	এই GeoTIFF মানচিত্রে যোগ করুন
 Add this index for the part of the map in view, and remember the formula	মানচিত্রের দৃশ্যমান অংশের জন্য এই ইনডেক্স যোগ করুন এবং সূত্রটি মনে রাখুন
@@ -2064,6 +2066,7 @@ Edit Circle Dimensions	বৃত্তের মাপ সম্পাদনা
 Edit Connection	Connection সম্পাদনা
 Edit Connection…	সংযোগ সম্পাদনা করুন…
 Edit Description	বর্ণনা সম্পাদনা
+Edit Expression…	এক্সপ্রেশন সম্পাদনা…
 Edit GeoPackage Table	GeoPackage টেবিল সম্পাদনা
 Edit GeoPackage Table…	GeoPackage টেবিল সম্পাদনা…
 Edit Graphic	Graphic সম্পাদনা
@@ -3136,6 +3139,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	দুটি polygon layer-এর যে অংশ শুধু একটি ঢাকে সেগুলো রাখে, সেই layer-এর attribute সহ।
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Token সিস্টেমের credential store-এ রাখে, যাতে RustGIS আবার শুরু হলে এটি থাকে। টিক না দিলে, আগে মনে রাখা token অন্যটি সংরক্ষণ করলে মুছে যায়।
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	ব্যবহারকারীর নাম ও পাসওয়ার্ড সিস্টেমের credential store-এ রাখে, যাতে RustGIS আবার চালু হলে নিজেই সাইন ইন করে। দুই-ধাপ যাচাইকরণসহ অ্যাকাউন্টের জন্য নয়। টিক না দিলে, সাইন ইন করার সময় আগে মনে রাখা সাইন ইন মুছে যায়।
+Keeps which layers the map shows now under this name.	মানচিত্র এখন যে layer-গুলো দেখাচ্ছে, সেগুলো এই নামে রাখে।
 Kept in the order you give them, with ▲ and ▼	▲ ও ▼ দিয়ে আপনার দেওয়া ক্রমে রাখা হয়
 Kernel Density	কার্নেল ঘনত্ব
 Kernel Type	কার্নেলের ধরন
@@ -3510,6 +3514,7 @@ Map Extent	মানচিত্রের extent
 Map extent	মানচিত্রের বিস্তার
 Map File	Map file
 Map Frame	Map frame
+Map Frame Theme	Map frame-এর থিম
 Map Frames	Map frame-সমূহ
 Map frames per second (live while the map moves)	মানচিত্রের প্রতি সেকেন্ডে frame (মানচিত্র নড়ার সময় সরাসরি)
 Map graticule	মানচিত্রের গ্র্যাটিকিউল
@@ -3526,6 +3531,7 @@ Map series page name	Map series পৃষ্ঠার নাম
 Map style (JSON)	মানচিত্রের স্টাইল (JSON)
 Map Surrounds	মানচিত্রের পারিপার্শ্বিক উপাদান
 Map theme	মানচিত্রের থিম
+Map theme: {name}	মানচিত্রের থিম: {name}
 Map Themes	মানচিত্রের থিমসমূহ
 Map Thumbnail	মানচিত্রের thumbnail
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	এখান থেকে যোগ করা মানচিত্র টাইল লেয়ার (WMS, WMTS, OGC API map tile, map service) শুধু এই বহুভুজ লেয়ারের আকৃতির ভেতরে আঁকা হয়। অন্য লেয়ার (feature, কভারেজ, style, vector tile) মাস্ক করা যায় না: মাস্ক বেছে নেওয়া থাকলে সেগুলো প্রত্যাখ্যাত হয়।
@@ -3760,6 +3766,7 @@ Name the offline area.	অফলাইন এলাকার নাম দিন
 name the plugin whose panel to open: {"id": plugin id}	কোন plugin-এর panel খুলতে হবে তা লিখুন: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	নাম name নামের একটি টেক্সট ফিল্ড ব্যবহার করে। নির্বাচিত লেয়ারে এমন ফিল্ড না থাকলে ফাঁকা রাখুন।
 Names keep up to 200 characters.	নাম সর্বোচ্চ 200টি অক্ষর রাখে।
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Map series-এর প্রতিটি পৃষ্ঠার থিম পৃষ্ঠার ফিচার থেকে নির্ধারণ করে: যেমন থিমের নামের একটি field। কোনো নাম না পেলে frame মানচিত্রটি যেমন আছে তেমনই দেখায়।
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3947,6 +3954,7 @@ No layers match	কোনো layer মেলে না
 No layers match your search.	আপনার অনুসন্ধানের সঙ্গে কোনো layer মেলেনি।
 No legend at this scale.	এই স্কেলে কোনো লেজেন্ড নেই।
 No map graticule	মানচিত্রের গ্র্যাটিকিউল নেই
+No map themes yet	এখনও কোনো মানচিত্রের থিম নেই
 No mask	কোনো mask নেই
 No matches	কোনো মিল নেই
 no model '{name}'	'{name}' নামে কোনো মডেল নেই
@@ -4919,6 +4927,7 @@ Remove Connection	Connection সরান
 Remove Data Source	Data source সরান
 Remove duplicates	ডুপ্লিকেট সরান
 Remove every guide from this layout.	এই layout থেকে সব guide সরান।
+Remove expression	এক্সপ্রেশন সরান
 Remove Extent Indicator	Extent indicator সরান
 Remove Folder	Folder সরান
 Remove From Current Selection	বর্তমান selection থেকে সরান
@@ -4947,6 +4956,7 @@ Remove the last keyframe.	শেষ keyframe সরান।
 Remove the layer from the map.	মানচিত্র থেকে layer সরান।
 Remove the strokes and draw the symbol's line alone	Stroke সরিয়ে শুধু symbol-এর line আঁকুন
 Remove Them	এগুলো সরান
+Remove Theme	থিম সরান
 Remove this chart	এই চার্ট সরান
 Remove this class's own strokes and draw it with the layer's	এই class-এর নিজস্ব stroke সরিয়ে layer-এর stroke দিয়ে আঁকুন
 Remove This Row from Selection	এই সারি নির্বাচন থেকে সরান
@@ -4997,6 +5007,7 @@ Replace (Enter)	প্রতিস্থাপন (Enter)
 Replace All	সব প্রতিস্থাপন করুন
 Replace All would make the script larger than 1 MB: nothing was replaced	সব প্রতিস্থাপন করলে স্ক্রিপ্ট 1 MB-এর চেয়ে বড় হয়ে যেত: কিছুই প্রতিস্থাপন হয়নি
 Replace every match (one step of Undo)	প্রতিটি মিল প্রতিস্থাপন করুন (পূর্বাবস্থায় ফেরানোর একটি ধাপ)
+Replace Theme	থিম প্রতিস্থাপন করুন
 Replace Web Layer	Web layer প্রতিস্থাপন
 Replaced the saved formula {name}	সংরক্ষিত সূত্র {name} প্রতিস্থাপন করা হয়েছে
 Replacement	প্রতিস্থাপন
@@ -5079,6 +5090,7 @@ Right half	ডান অর্ধেক
 Right-click a source to add it here	এখানে যোগ করতে কোনো উৎসে ডান-ক্লিক করুন
 Right-click for more	আরও বিকল্পের জন্য ডান-ক্লিক করুন
 Right-click to copy a link address	লিঙ্কের ঠিকানা কপি করতে ডান-ক্লিক করুন
+Right-click to remove the expression.	এক্সপ্রেশন সরাতে ডান-ক্লিক করুন।
 Rightarrow	Rightarrow
 Ring	বলয়
 Ring color	বলয়ের রং
@@ -5554,6 +5566,7 @@ Set Domain	Domain সেট করুন
 Set Filter	Filter সেট করুন
 Set Geometry	Geometry সেট করুন
 Set how far past the line's ends	রেখার প্রান্ত ছাড়িয়ে কতদূর তা নির্ধারণ করুন
+Set Map theme to (none) to use an expression	এক্সপ্রেশন ব্যবহার করতে মানচিত্রের থিম (কিছু নয়) করুন
 Set Map Tool	Map tool সেট করুন
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	একটি এক্সপ্রেশন থেকে প্রতিটি feature-এর জন্য সেট হয়, যেমন "pop" / 1e5 বা CASE WHEN … END; রং '#RRGGBB' আকারে। ফাঁকা: প্রতীকের নিজস্ব মান।
 Set Scale	Scale সেট করুন
@@ -6437,6 +6450,7 @@ The layer's fills	Layer-এর পূরণ
 The layer's pixels aren't read yet	লেয়ারের পিক্সেল এখনো পড়া হয়নি
 the layer's projected system, else degrees	লেয়ারের projected ব্যবস্থা, নইলে ডিগ্রি
 The layer's strokes	Layer-এর stroke
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	মানচিত্র যা-ই দেখাক, এই frame যে layer-গুলো দেখায়। Layer-সমূহ pane-এর উপরের চোখের বোতাম দিয়ে থিম তৈরি করা হয়।
 The layout is no longer in the project; reopen the dialog for the intended layout.	লেআউটটি আর প্রজেক্টে নেই; কাঙ্ক্ষিত লেআউটের জন্য ডায়ালগটি আবার খুলুন।
 The layout the picture was for is no longer open: choose the picture again.	যে লেআউটের জন্য ছবিটি ছিল তা আর খোলা নেই: ছবিটি আবার বেছে নিন।
 The legend couldn't be loaded.	লেজেন্ড লোড করা যায়নি।
@@ -6846,8 +6860,11 @@ The {field} field added for it was taken away again.	এর জন্য যো�
 The {n} selected rows	নির্বাচিত {n}টি সারি
 The {n} waiting after it were left too	এর পরে অপেক্ষমাণ {n}টিও বাদ দেওয়া হয়েছে
 Theme	থিম
+Theme per page (expression)	প্রতি পৃষ্ঠার থিম (এক্সপ্রেশন)
 Theme {name} loaded and kept at {path}	থিম {name} লোড হয়েছে এবং {path}-এ রাখা হয়েছে
+Theme {n}	থিম {n}
 there are no unsaved changes to restore	পুনরুদ্ধারের মতো কোনো অসংরক্ষিত পরিবর্তন নেই
+There is already a map theme named {name}. To change it, choose Replace Theme.	{name} নামে একটি মানচিত্রের থিম আগে থেকেই আছে। সেটি বদলাতে “থিম প্রতিস্থাপন করুন” বেছে নিন।
 There is no cache folder to keep the installer in.	ইনস্টলার রাখার মতো কোনো ক্যাশ ফোল্ডার নেই।
 There is no expression defined.	কোনো expression নির্ধারিত নেই।
 There is no folder for JupyterLab's settings	JupyterLab-এর সেটিংসের জন্য কোনো ফোল্ডার নেই
@@ -6961,6 +6978,8 @@ This map is in a window of its own	এই মানচিত্রটি নি�
 This map's thumbnail, from an image.	ছবি থেকে নেওয়া এই মানচিত্রের thumbnail।
 This map's thumbnail, from the view.	view থেকে নেওয়া এই মানচিত্রের thumbnail।
 This model doesn't read images: the pictures go to it as their names only. Pick a model that reads images to show them.	এই মডেল ছবি পড়ে না: ছবিগুলো তার কাছে শুধু নাম হিসেবে যায়। সেগুলো দেখাতে ছবি পড়তে পারে এমন একটি মডেল বেছে নিন।
+This page: empty → map as it is	এই পৃষ্ঠা: খালি → মানচিত্র যেমন আছে
+This page: {theme}	এই পৃষ্ঠা: {theme}
 This platform does not report the system theme	এই প্ল্যাটফর্ম সিস্টেম থিম জানায় না
 This plugin can:	এই plugin পারে:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	এই plugin RustGIS sandbox-এর বাইরে আপনার কম্পিউটারে program হিসেবে চলে। এটি আপনার মতোই সব করতে পারে: file পড়া ও বদলানো, network ব্যবহার এবং অন্য program চালানো। শুধু লেখককে বিশ্বাস করলেই ইনস্টল করুন।
@@ -7325,6 +7344,7 @@ Use theme color	থিমের রং ব্যবহার করুন
 Use value	মানটি ব্যবহার করুন
 Use {code}	{code} ব্যবহার করুন
 Use {zone}	{zone} ব্যবহার করুন
+Used once the layout has a map series.	Layout-এ map series থাকলে তবেই ব্যবহৃত হয়।
 User	ব্যবহারকারী
 Username	ব্যবহারকারীর নাম
 Username and password	ব্যবহারকারীর নাম ও পাসওয়ার্ড
@@ -7882,6 +7902,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (তারিখযুক্ত টাইল)
 {name} (download)	{name} (ডাউনলোড)
 {name} (downloading…)	{name} (ডাউনলোড হচ্ছে…)
+{name} (not found)	{name} (পাওয়া যায়নি)
 {name} (not in the layer)	{name} (লেয়ারে নেই)
 {name} (not in the map)	{name} (মানচিত্রে নেই)
 {name} (not installed)	{name} (ইনস্টল করা নেই)

@@ -440,7 +440,7 @@ pub(super) fn frame_rows(app: &mut RustGisApp, ui: &mut Ui, li: usize, e: &Eleme
         .response
         .labelled_by(input_label.id);
     ui.end_row();
-    frame_theme_row(app, ui, id, (map, e.kind.theme()), update);
+    frame_theme_rows(app, ui, (li, id), (map, e.kind.theme()), update);
     frame_shape_rows(app, ui, (li, id), map, shape, update);
     let input_label = ui.label(tl!("Scale 1:"));
     let mut sc = *scale;
@@ -483,36 +483,94 @@ pub(super) fn frame_rows(app: &mut RustGisApp, ui: &mut Ui, li: usize, e: &Eleme
     ui.end_row();
 }
 
-/// The map theme a map frame follows (#4887), where its map has one to pick or it follows one.
-fn frame_theme_row(
+/// A map frame's theme in one row: a list of its map's, and the ε button for an expression that names
+/// one on each map series page. A frame has one or the other, so each is disabled while the other is
+/// set. Under them is the theme an expression gives on the page shown.
+fn frame_theme_rows(
     app: &mut RustGisApp,
     ui: &mut Ui,
-    id: u32,
-    (map, theme): (&str, Option<&str>),
+    (li, id): (usize, u32),
+    (map, own): (&str, Option<&str>),
     update: &dyn Fn(&mut RustGisApp, Value),
 ) {
-    let map = app.session.project.maps.iter().find(|m| m.name.eq_ignore_ascii_case(map));
-    let themes: Vec<String> = map.map(|m| m.themes.iter().map(|t| t.name.clone()).collect()).unwrap_or_default();
-    if themes.is_empty() && theme.is_none() {
+    let (maps, layouts) = (&app.session.project.maps, &app.session.project.layouts);
+    let Some(layout) = layouts.get(li) else { return };
+    let own = own.map(str::to_string);
+    let expression = layout.frame_theme_expressions.get(&id).cloned();
+    let said = expression.as_ref().and_then(|text| theme_expression::said(layout, maps, id, text, false));
+    let map = maps.iter().find(|m| m.name.eq_ignore_ascii_case(map));
+    if map.is_none_or(|m| m.themes.is_empty()) && own.is_none() && expression.is_none() {
         return;
     }
-    let input_label = ui.label(tl!("Map theme"));
-    egui::ComboBox::from_id_salt(("frame_theme", id))
-        .selected_text(theme.map_or_else(|| tl!("None (as the map)").into(), crate::i18n::shaped))
-        .show_ui(ui, |ui| {
-            if ui.selectable_label(theme.is_none(), tl!("None (as the map)")).clicked() {
-                update(app, json!({"theme": null}));
-            }
-            for t in &themes {
-                if ui.selectable_label(theme == Some(t), crate::i18n::shaped(t)).clicked() {
-                    update(app, json!({"theme": t}));
-                }
-            }
-        })
-        .response
-        .labelled_by(input_label.id)
-        .on_hover_text(tl!("The frame shows the layers this theme records as shown, whatever the map view shows."));
+    let set = map.zip(own.as_deref()).and_then(|(m, name)| m.themes.get(m.theme_index(name)?)).map(|t| t.name.clone());
+    let none = tl!("None (as the map)").to_string();
+    let mut items = vec![(none.clone(), own.is_none(), Value::Null)];
+    items.extend(map.iter().flat_map(|m| &m.themes).map(|t| (t.name.clone(), set.as_ref() == Some(&t.name), json!(t.name))));
+    let shown = match (&own, set) {
+        (None, _) => expression.as_ref().map_or(none, |text| format!("ε: {text}")),
+        (_, Some(name)) => name,
+        // Removed since: the frame shows the map as it is.
+        (Some(name), None) => crate::i18n::fmt("{name} (not found)", &[("name", name)]),
+    };
+    let take_expression_off = |app: &mut RustGisApp| {
+        let _ = app.run("layout.frameThemeExpression", json!({"layout": li, "frame": id, "expression": null}));
+    };
+    let help =
+        tl!("The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.");
+    let label = ui.label(tl!("Map theme")).on_hover_text(help);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        // The button keeps its place beside a long name, which is cut.
+        let width = (ui.available_width() - 32.0).clamp(60.0, 150.0);
+        let list = ui
+            .add_enabled_ui(expression.is_none(), |ui| {
+                ui.set_max_width(width);
+                egui::ComboBox::from_id_salt(("frame_theme", id))
+                    .selected_text(crate::i18n::shaped(&shown))
+                    .width(width)
+                    .truncate()
+                    .show_ui(ui, |ui| {
+                        for (text, set, theme) in items {
+                            if ui.selectable_label(set, crate::i18n::shaped(&text)).clicked() && !set {
+                                update(app, json!({"theme": theme}));
+                            }
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id)
+            })
+            .inner;
+        if let Some(text) = &expression {
+            list.on_disabled_hover_ui(|ui| {
+                ui.label(egui::RichText::new(text).monospace());
+            });
+        }
+        let name = tl!("Edit Expression…");
+        let button = egui::Button::new("ε").min_size(vec2(24.0, 0.0)).selected(expression.is_some());
+        let button = ui.add_enabled(own.is_none(), button).on_disabled_hover_text(theme_expression::theme_set());
+        button.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, own.is_none(), expression.is_some(), name));
+        let mut tip = format!("{name}\n\n{}", theme_expression::help());
+        if expression.is_some() {
+            tip.push_str("\n\n");
+            tip.push_str(tl!("Right-click to remove the expression."));
+        }
+        let button = button.on_hover_text(tip);
+        if button.clicked() {
+            let _ = app.run("ui.dialog", json!({"name": "themeExpression", "layout": li, "frame": id}));
+        } else if expression.is_some() && button.secondary_clicked() {
+            take_expression_off(app);
+        }
+    });
     ui.end_row();
+    if let Some(said) = said {
+        ui.label("");
+        ui.vertical(|ui| {
+            // A grid's cells don't wrap by themselves, and the pane is narrow.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            theme_expression::say(ui, said);
+        });
+        ui.end_row();
+    }
 }
 
 /// A map frame's shape (#3457): a rectangle, circle or ellipse, or the polygons of one of its map's

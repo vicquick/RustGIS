@@ -380,6 +380,7 @@ Add Keyframe	Añadir fotograma clave
 Add Label Class	Añadir clase de etiqueta
 Add Layer File	Añadir archivo de capa
 Add Layer from URL	Añadir capa desde URL
+Add Map Theme	Añadir tema del mapa
 Add Mark	Añadir marca
 Add more with plugins:	Añada más con complementos:
 Add Open Data	Añadir datos abiertos
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	En el navegador, vuelva a añad
 Add the item's bands as one image, for the part of the map in view	Añadir las bandas del ítem como una imagen, para la parte del mapa visible
 Add the key of a layer coloured by two variables: a grid of its class colours.	Añadir la leyenda bivariada de una capa coloreada por dos variables: una cuadrícula con sus colores de clase.
 Add The National Map Service	Añadir servicio de The National Map
+Add Theme…	Añadir tema…
 Add this asset to the map	Añadir este recurso al mapa
 Add this GeoTIFF to the map	Añadir este GeoTIFF al mapa
 Add this index for the part of the map in view, and remember the formula	Añadir este índice para la parte visible del mapa y recordar la fórmula
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Editar dimensiones del círculo
 Edit Connection	Editar conexión
 Edit Connection…	Editar conexión…
 Edit Description	Editar descripción
+Edit Expression…	Editar expresión…
 Edit GeoPackage Table	Editar tabla de GeoPackage
 Edit GeoPackage Table…	Editar tabla de GeoPackage…
 Edit Graphic	Editar gráfico
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	Conserva las partes de dos capas de polígonos que solo cubre una de ellas, con los atributos de esa capa.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Conserva el token en el almacén de credenciales del sistema, para que esté disponible cuando RustGIS se inicie de nuevo. Sin marcar, un token recordado antes se elimina al guardar otro.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Guarda el nombre de usuario y la contraseña en el almacén de credenciales del sistema, para que RustGIS inicie sesión por sí solo cuando se inicie de nuevo. No es para una cuenta con autenticación de dos factores. Sin marcar, un inicio de sesión recordado antes se elimina al iniciar sesión.
+Keeps which layers the map shows now under this name.	Guarda con este nombre las capas que el mapa muestra ahora.
 Kept in the order you give them, with ▲ and ▼	En el orden que usted les da, con ▲ y ▼
 Kernel Density	Densidad kernel
 Kernel Type	Tipo de kernel
@@ -3472,6 +3476,7 @@ Map Extent	Extensión del mapa
 Map extent	Extensión del mapa
 Map File	Archivo de mapa
 Map Frame	Marco de mapa
+Map Frame Theme	Tema del marco de mapa
 Map Frames	Marcos de mapa
 Map frames per second (live while the map moves)	Fotogramas por segundo del mapa (en directo mientras el mapa se mueve)
 Map graticule	Retícula del mapa
@@ -3488,6 +3493,7 @@ Map series page name	Nombre de la página de serie de mapas
 Map style (JSON)	Estilo de mapa (JSON)
 Map Surrounds	Elementos de contorno del mapa
 Map theme	Tema de mapa
+Map theme: {name}	Tema del mapa: {name}
 Map Themes	Temas de mapa
 Map Thumbnail	Miniatura del mapa
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Las capas de teselas de mapa añadidas desde aquí (WMS, WMTS, teselas de mapa OGC API, servicios de mapas) se dibujan solo dentro de las formas de esta capa de polígonos. Las demás capas (entidades, coberturas, estilos, teselas vectoriales) no se pueden enmascarar: se rechazan mientras haya una máscara elegida.
@@ -3717,6 +3723,7 @@ Name the offline area.	Ponga nombre al área sin conexión.
 name the plugin whose panel to open: {"id": plugin id}	indique el complemento cuyo panel abrir: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	El nombre usa un campo de texto llamado name. Déjelo en blanco si la capa seleccionada no tiene ese campo.
 Names keep up to 200 characters.	Los nombres conservan hasta 200 caracteres.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Indica el tema de cada página de la serie de mapas, evaluado en la entidad de la página: por ejemplo, un campo con nombres de temas. Si no da ninguno, el marco muestra el mapa tal como está.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Ninguna capa coincide
 No layers match your search.	Ninguna capa coincide con su búsqueda.
 No legend at this scale.	No hay leyenda a esta escala.
 No map graticule	Sin retícula del mapa
+No map themes yet	Aún no hay temas del mapa
 No mask	Sin máscara
 No matches	Sin coincidencias
 no model '{name}'	no hay ningún modelo «{name}»
@@ -4858,6 +4866,7 @@ Remove Connection	Quitar conexión
 Remove Data Source	Quitar origen de datos
 Remove duplicates	Quitar duplicados
 Remove every guide from this layout.	Quitar todas las guías de este diseño.
+Remove expression	Quitar expresión
 Remove Extent Indicator	Quitar indicador de extensión
 Remove Folder	Quitar carpeta
 Remove From Current Selection	Quitar de la selección actual
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Quitar el último fotograma clave.
 Remove the layer from the map.	Quitar la capa del mapa.
 Remove the strokes and draw the symbol's line alone	Quitar los trazos y dibujar solo la línea del símbolo
 Remove Them	Quitarlos
+Remove Theme	Quitar tema
 Remove this chart	Quitar este gráfico
 Remove this class's own strokes and draw it with the layer's	Quitar los trazos propios de esta clase y dibujarla con los de la capa
 Remove This Row from Selection	Quitar esta fila de la selección
@@ -4936,6 +4946,7 @@ Replace (Enter)	Reemplazar (Enter)
 Replace All	Reemplazar todo
 Replace All would make the script larger than 1 MB: nothing was replaced	Reemplazar todo haría que el script superara 1 MB: no se reemplazó nada
 Replace every match (one step of Undo)	Reemplazar cada coincidencia (un solo paso de Deshacer)
+Replace Theme	Reemplazar tema
 Replace Web Layer	Reemplazar capa web
 Replaced the saved formula {name}	Se reemplazó la fórmula guardada {name}
 Replacement	Reemplazo
@@ -5017,6 +5028,7 @@ Right half	Mitad derecha
 Right-click a source to add it here	Haga clic derecho en un origen para añadirlo aquí
 Right-click for more	Clic derecho para más opciones
 Right-click to copy a link address	Haga clic con el botón derecho para copiar la dirección de un enlace
+Right-click to remove the expression.	Haga clic con el botón derecho para quitar la expresión.
 Rightarrow	Rightarrow
 Ring	Anillo
 Ring color	Color del anillo
@@ -5484,6 +5496,7 @@ Set Domain	Establecer dominio
 Set Filter	Establecer filtro
 Set Geometry	Establecer geometría
 Set how far past the line's ends	Definir cuánto más allá de los extremos de la línea
+Set Map theme to (none) to use an expression	Elija (ninguno) en Tema del mapa para usar una expresión
 Set Map Tool	Establecer herramienta de mapa
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Establecer por entidad a partir de una expresión, p. ej. "pop" / 1e5 o CASE WHEN … END; colores como '#RRGGBB'. Vacío: el propio del símbolo.
 Set Scale	Establecer escala
@@ -6342,6 +6355,7 @@ The layer's fills	Los rellenos de la capa
 The layer's pixels aren't read yet	Los píxeles de la capa aún no se han leído
 the layer's projected system, else degrees	el sistema proyectado de la capa; si no, grados
 The layer's strokes	Los trazos de la capa
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Las capas que muestra este marco, muestre lo que muestre el mapa. Los temas se crean con el botón del ojo en la parte superior del panel Capas.
 The layout is no longer in the project; reopen the dialog for the intended layout.	El diseño ya no está en el proyecto; vuelva a abrir el cuadro de diálogo para el diseño deseado.
 The layout the picture was for is no longer open: choose the picture again.	El diseño al que iba destinada la imagen ya no está abierto: vuelva a elegir la imagen.
 The legend couldn't be loaded.	No se pudo cargar la leyenda.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	El campo {field} añadido p
 The {n} selected rows	Las {n} filas seleccionadas
 The {n} waiting after it were left too	Las {n} lecturas que esperaban detrás también se abandonaron
 Theme	Tema
+Theme per page (expression)	Tema por página (expresión)
 Theme {name} loaded and kept at {path}	Tema {name} cargado y guardado en {path}
+Theme {n}	Tema {n}
 there are no unsaved changes to restore	no hay cambios sin guardar que restaurar
+There is already a map theme named {name}. To change it, choose Replace Theme.	Ya existe un tema del mapa llamado {name}. Para cambiarlo, elija Reemplazar tema.
 There is no cache folder to keep the installer in.	No hay carpeta de caché donde guardar el instalador.
 There is no expression defined.	No hay ninguna expresión definida.
 There is no folder for JupyterLab's settings	No hay carpeta para la configuración de JupyterLab
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	Este mapa aún no tiene cap
 This map is in a window of its own	Este mapa está en su propia ventana
 This map's thumbnail, from an image.	La miniatura de este mapa, a partir de una imagen.
 This map's thumbnail, from the view.	La miniatura de este mapa, a partir de la vista.
+This page: empty → map as it is	Esta página: vacío → el mapa tal como está
+This page: {theme}	Esta página: {theme}
 This platform does not report the system theme	Esta plataforma no informa del tema del sistema
 This plugin can:	Este complemento puede:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Este complemento se ejecuta como un programa en su equipo, fuera del entorno aislado de RustGIS. Puede hacer todo lo que usted puede: leer y modificar sus archivos, usar la red y ejecutar otros programas. Instálelo solo si confía en su autor.
@@ -7205,6 +7224,7 @@ Use theme color	Usar el color del tema
 Use value	Usar valor
 Use {code}	Usar {code}
 Use {zone}	Usar {zone}
+Used once the layout has a map series.	Se usa cuando el diseño tiene una serie de mapas.
 User	Usuario
 Username	Nombre de usuario
 Username and password	Nombre de usuario y contraseña
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (teselas con fecha)
 {name} (download)	{name} (descarga)
 {name} (downloading…)	{name} (descargando…)
+{name} (not found)	{name} (no encontrado)
 {name} (not in the layer)	{name} (no está en la capa)
 {name} (not in the map)	{name} (no está en el mapa)
 {name} (not installed)	{name} (sin instalar)

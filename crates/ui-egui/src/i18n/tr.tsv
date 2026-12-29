@@ -380,6 +380,7 @@ Add Keyframe	Anahtar Kare Ekle
 Add Label Class	Etiket Sınıfı Ekle
 Add Layer File	Katman Dosyası Ekle
 Add Layer from URL	URL'den Katman Ekle
+Add Map Theme	Harita Teması Ekle
 Add Mark	İşaret Ekle
 Add more with plugins:	Eklentilerle daha fazlasını ekleyin:
 Add Open Data	Açık Veri Ekle
@@ -430,6 +431,7 @@ Add the file again with Add Data in the browser.	Dosyayı tarayıcıda Veri Ekle
 Add the item's bands as one image, for the part of the map in view	Öğenin bantlarını, haritanın görünen kısmı için tek bir görüntü olarak ekle
 Add the key of a layer coloured by two variables: a grid of its class colours.	İki değişkenle renklendirilmiş bir katmanın anahtarını ekle: sınıf renklerinden oluşan bir ızgara.
 Add The National Map Service	The National Map Servisi Ekle
+Add Theme…	Tema Ekle…
 Add this asset to the map	Bu varlığı haritaya ekle
 Add this GeoTIFF to the map	Bu GeoTIFF'i haritaya ekle
 Add this index for the part of the map in view, and remember the formula	Bu indeksi görünen harita bölümüne ekle ve formülü hatırla
@@ -2035,6 +2037,7 @@ Edit Circle Dimensions	Daire Boyutlarını Düzenle
 Edit Connection	Bağlantıyı Düzenle
 Edit Connection…	Bağlantıyı Düzenle…
 Edit Description	Açıklamayı Düzenle
+Edit Expression…	İfadeyi Düzenle…
 Edit GeoPackage Table	GeoPackage Tablosunu Düzenle
 Edit GeoPackage Table…	GeoPackage Tablosunu Düzenle…
 Edit Graphic	Grafiği Düzenle
@@ -3098,6 +3101,7 @@ Keeps the access key ID and secret access key in this computer's credential stor
 Keeps the parts of two polygon layers that only one of them covers, with that layer's attributes.	İki poligon katmanının yalnızca birinin kapladığı kısımlarını o katmanın öznitelikleriyle tutar.
 Keeps the token in the system's credential store, so it is there when RustGIS starts again. Unticked, a token remembered before is deleted when you save another.	Belirteci sistemin kimlik bilgisi deposunda tutar, böylece RustGIS yeniden başladığında hazır olur. İşaretli değilse, daha önce hatırlanan belirteç başka biri kaydedildiğinde silinir.
 Keeps the username and password in the system's credential store, so RustGIS signs in by itself when it starts again. Not for an account with two-factor authentication. Unticked, a sign-in remembered before is deleted when you sign in.	Kullanıcı adını ve parolayı sistemin kimlik bilgisi deposunda tutar, böylece RustGIS yeniden başladığında kendiliğinden oturum açar. İki faktörlü kimlik doğrulama kullanan hesaplar için değildir. İşaretlenmemişse, daha önce hatırlanan bir oturum, oturum açtığınızda silinir.
+Keeps which layers the map shows now under this name.	Haritanın şu anda gösterdiği katmanları bu adla saklar.
 Kept in the order you give them, with ▲ and ▼	Verdiğiniz sırada, ▲ ve ▼ ile korunur
 Kernel Density	Çekirdek Yoğunluğu
 Kernel Type	Çekirdek Türü
@@ -3472,6 +3476,7 @@ Map Extent	Harita Kapsamı
 Map extent	Harita kapsamı
 Map File	Harita Dosyası
 Map Frame	Harita Çerçevesi
+Map Frame Theme	Harita Çerçevesi Teması
 Map Frames	Harita Çerçeveleri
 Map frames per second (live while the map moves)	Saniyedeki harita karesi (harita hareket ederken canlı)
 Map graticule	Harita koordinat ağı
@@ -3488,6 +3493,7 @@ Map series page name	Harita serisi sayfa adı
 Map style (JSON)	Harita stili (JSON)
 Map Surrounds	Harita Öğeleri
 Map theme	Harita teması
+Map theme: {name}	Harita teması: {name}
 Map Themes	Harita Temaları
 Map Thumbnail	Harita Küçük Resmi
 Map tile layers added from here (WMS, WMTS, OGC API map tiles, map services) are drawn only inside this polygon layer's shapes. Other layers (features, coverages, styles, vector tiles) can't be masked: they are refused while a mask is chosen.	Buradan eklenen harita karo katmanları (WMS, WMTS, OGC API harita karoları, harita servisleri) yalnızca bu poligon katmanının şekillerinin içinde çizilir. Diğer katmanlar (detaylar, kapsamalar, stiller, vektör karolar) maskelenemez: bir maske seçiliyken reddedilirler.
@@ -3717,6 +3723,7 @@ Name the offline area.	Çevrimdışı alanı adlandırın.
 name the plugin whose panel to open: {"id": plugin id}	paneli açılacak eklentiyi belirtin: {"id": plugin id}
 Name uses a text field named name. Leave it blank if the selected layer has no such field.	Ad, name adlı bir metin alanını kullanır. Seçili katmanda böyle bir alan yoksa boş bırakın.
 Names keep up to 200 characters.	Adlar en çok 200 karakter tutar.
+Names the theme of each map series page, read on the page's feature: a field of theme names, for example. Where it gives none, the frame shows the map as it is.	Harita serisinin her sayfasının temasını sayfanın detayından okur: örneğin tema adlarını tutan bir alan. Ad vermediğinde çerçeve haritayı olduğu gibi gösterir.
 NASA Earthaccess	NASA Earthaccess
 NASA Earthaccess…	NASA Earthaccess…
 NASA Earthdata	NASA Earthdata
@@ -3898,6 +3905,7 @@ No layers match	Eşleşen katman yok
 No layers match your search.	Aramanızla eşleşen katman yok.
 No legend at this scale.	Bu ölçekte lejant yok.
 No map graticule	Harita koordinat ağı yok
+No map themes yet	Henüz harita teması yok
 No mask	Maske yok
 No matches	Eşleşme yok
 no model '{name}'	“{name}” adlı model yok
@@ -4858,6 +4866,7 @@ Remove Connection	Bağlantıyı Kaldır
 Remove Data Source	Veri Kaynağını Kaldır
 Remove duplicates	Yinelenenleri kaldır
 Remove every guide from this layout.	Bu sayfa düzenindeki tüm kılavuzları kaldır.
+Remove expression	İfadeyi kaldır
 Remove Extent Indicator	Kapsam Göstergesini Kaldır
 Remove Folder	Klasörü Kaldır
 Remove From Current Selection	Geçerli Seçimden Kaldır
@@ -4886,6 +4895,7 @@ Remove the last keyframe.	Son anahtar kareyi kaldır.
 Remove the layer from the map.	Katmanı haritadan kaldır.
 Remove the strokes and draw the symbol's line alone	Konturları kaldır ve yalnızca sembolün çizgisini çiz
 Remove Them	Onları Kaldır
+Remove Theme	Temayı Kaldır
 Remove this chart	Bu grafiği kaldır
 Remove this class's own strokes and draw it with the layer's	Bu sınıfın kendi konturlarını kaldır ve katmanınkilerle çiz
 Remove This Row from Selection	Bu Satırı Seçimden Çıkar
@@ -4936,6 +4946,7 @@ Replace (Enter)	Değiştir (Enter)
 Replace All	Tümünü Değiştir
 Replace All would make the script larger than 1 MB: nothing was replaced	Tümünü Değiştir betiği 1 MB'tan büyük yapar: hiçbir şey değiştirilmedi
 Replace every match (one step of Undo)	Her eşleşmeyi değiştir (tek Geri Al adımı)
+Replace Theme	Temayı Değiştir
 Replace Web Layer	Web Katmanını Değiştir
 Replaced the saved formula {name}	Kaydedilmiş {name} formülü değiştirildi
 Replacement	Yeni yol
@@ -5017,6 +5028,7 @@ Right half	Sağ yarı
 Right-click a source to add it here	Buraya eklemek için bir kaynağa sağ tıklayın
 Right-click for more	Daha fazlası için sağ tıklayın
 Right-click to copy a link address	Bir bağlantı adresini kopyalamak için sağ tıklayın
+Right-click to remove the expression.	İfadeyi kaldırmak için sağ tıklayın.
 Rightarrow	Rightarrow
 Ring	Halka
 Ring color	Halka rengi
@@ -5484,6 +5496,7 @@ Set Domain	Değer Kümesi Ayarla
 Set Filter	Filtre Ayarla
 Set Geometry	Geometriyi Ayarla
 Set how far past the line's ends	Çizginin uçlarından ne kadar öteye olacağını ayarla
+Set Map theme to (none) to use an expression	İfade kullanmak için Harita teması ayarını (yok) yapın
 Set Map Tool	Harita Aracını Ayarla
 Set per feature from an expression, e.g. "pop" / 1e5 or CASE WHEN … END; colors as '#RRGGBB'. Empty: the symbol's own.	Her detay için bir ifadeden ayarlanır, örn. "pop" / 1e5 veya CASE WHEN … END; renkler '#RRGGBB' olarak. Boş: sembolün kendisininki.
 Set Scale	Ölçeği Ayarla
@@ -6342,6 +6355,7 @@ The layer's fills	Katmanın dolguları
 The layer's pixels aren't read yet	Katmanın pikselleri henüz okunmadı
 the layer's projected system, else degrees	katmanın projeksiyonlu sistemi, değilse derece
 The layer's strokes	Katmanın konturları
+The layers this frame shows, whatever the map shows. Themes are made with the eye button at the top of the Layers pane.	Harita ne gösterirse göstersin bu çerçevenin gösterdiği katmanlar. Temalar, Katmanlar bölmesinin üstündeki göz düğmesiyle oluşturulur.
 The layout is no longer in the project; reopen the dialog for the intended layout.	Sayfa düzeni artık projede değil; istenen sayfa düzeni için iletişim kutusunu yeniden açın.
 The layout the picture was for is no longer open: choose the picture again.	Resmin ait olduğu sayfa düzeni artık açık değil: resmi yeniden seçin.
 The legend couldn't be loaded.	Lejant yüklenemedi.
@@ -6734,8 +6748,11 @@ The {field} field added for it was taken away again.	Bunun için eklenen {field}
 The {n} selected rows	Seçili {n} satır
 The {n} waiting after it were left too	Ondan sonra bekleyen {n} iş de bırakıldı
 Theme	Tema
+Theme per page (expression)	Sayfa başına tema (ifade)
 Theme {name} loaded and kept at {path}	{name} teması yüklendi ve {path} konumunda saklandı
+Theme {n}	Tema {n}
 there are no unsaved changes to restore	geri yüklenecek kaydedilmemiş değişiklik yok
+There is already a map theme named {name}. To change it, choose Replace Theme.	{name} adlı bir harita teması zaten var. Değiştirmek için Temayı Değiştir’i seçin.
 There is no cache folder to keep the installer in.	Yükleyicinin saklanacağı bir önbellek klasörü yok.
 There is no expression defined.	Tanımlı bir ifade yok.
 There is no folder for JupyterLab's settings	JupyterLab ayarları için bir klasör yok
@@ -6842,6 +6859,8 @@ This map has no layers yet. Add Data puts one on it.	Bu haritada henüz katman y
 This map is in a window of its own	Bu harita kendi penceresinde
 This map's thumbnail, from an image.	Bir görüntüden bu haritanın küçük resmi.
 This map's thumbnail, from the view.	Görünümden bu haritanın küçük resmi.
+This page: empty → map as it is	Bu sayfa: boş → harita olduğu gibi
+This page: {theme}	Bu sayfa: {theme}
 This platform does not report the system theme	Bu platform sistem temasını bildirmiyor
 This plugin can:	Bu eklenti şunları yapabilir:
 This plugin runs as a program on your computer, outside RustGIS's sandbox. It can do anything you can: read and change your files, use the network and run other programs. Install it only if you trust its author.	Bu eklenti, RustGIS'in korumalı alanının dışında, bilgisayarınızda bir program olarak çalışır. Sizin yapabildiğiniz her şeyi yapabilir: dosyalarınızı okuyup değiştirebilir, ağı kullanabilir ve başka programlar çalıştırabilir. Yalnızca yazarına güveniyorsanız yükleyin.
@@ -7205,6 +7224,7 @@ Use theme color	Tema rengini kullan
 Use value	Değeri kullan
 Use {code}	{code} kullan
 Use {zone}	{zone} kullan
+Used once the layout has a map series.	Yerleşimin bir harita serisi olduğunda kullanılır.
 User	Kullanıcı
 Username	Kullanıcı adı
 Username and password	Kullanıcı adı ve parola
@@ -7741,6 +7761,7 @@ Zoom: the map's zoom level, as web maps count it. Bearing: the direction the top
 {name} (dated tiles)	{name} (tarihli karolar)
 {name} (download)	{name} (indir)
 {name} (downloading…)	{name} (indiriliyor…)
+{name} (not found)	{name} (bulunamadı)
 {name} (not in the layer)	{name} (katmanda yok)
 {name} (not in the map)	{name} (haritada değil)
 {name} (not installed)	{name} (yüklü değil)
