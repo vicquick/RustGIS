@@ -728,10 +728,15 @@ relation on several pairs of fields related by the first, features shown over ti
 alone, events lasting a fixed time shown at their date, a layer accumulating its features over time, features at the very end of a time step) and what was skipped (group layers' draw effects, other data-defined
 settings, draw effects other than drop shadows and outer glows, label callouts, contours and other raster
 renderers RustGIS has no match for, PostGIS and SQL Server tables, WFS and other sources
-RustGIS doesn't read, virtual layers with other queries, histogram, stacked bar and text diagrams, joins, virtual fields, a layer's other styles,
-time from an expression, a fixed range or redrawn as the time changes, a raster's or a service's time, the print layout items above, QGIS 2's print composers, QGIS 3's older annotation balloons, map themes,
+RustGIS doesn't read, virtual layers with other queries, histogram, stacked bar and text diagrams, joins, virtual fields,
+time from an expression, a fixed range or redrawn as the time changes, a raster's or a service's time, the print layout items above, QGIS 2's print composers, QGIS 3's older annotation balloons,
 bookmark groups and bookmarks the map's projection doesn't reach, polymorphic relations and its time span and steps). A database
 password in a project never reaches the notes.
+
+A layer's [styles](maps.md#layer-styles) in QGIS's style manager come in as its styles, and the
+project's map themes as [map themes](maps.md#map-themes) of the map, each with the layers it shows
+and the style it draws each with. A theme with classes of a layer switched on or off draws it with a
+style of its own made for it, named after the style and the theme (`default · Overview`).
 
 A QGIS layer style (`.qml`) styles the selected layer the same way, a feature layer or a raster:
 **Import QGIS Style…** in the Symbology pane (`style.importQgis={"layer": "Roads", "path":

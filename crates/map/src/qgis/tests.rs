@@ -901,7 +901,6 @@ fn what_rustgis_has_no_place_for_is_noted() {
     for part in [
         "annotations of QGIS's older kind (1",
         "bookmarks whose place doesn't read (1: Here)",
-        "map themes (1)",
         "relations that name no layers or fields (1: r)",
     ] {
         assert!(said("", part), "{part}: {:?}", report.notes);
@@ -909,7 +908,6 @@ fn what_rustgis_has_no_place_for_is_noted() {
     // The main annotation layer's items, placed nowhere, are noted on it.
     assert!(said("Annotations", "2 annotations whose geometry doesn't read"), "{:?}", report.notes);
     for part in [
-        "other styles (night)",
         "joins",
         "virtual fields",
         "diagrams",
@@ -7483,4 +7481,112 @@ fn an_assistants_scaling_carries_over() {
     let ramp = r#"<Option name="transformer" type="Map"><Option name="d" type="Map"/><Option name="t" type="int" value="2"/></Option>"#;
     let (l, report) = read("marker", "fillColor", field, ramp);
     assert!(l.symbol_by.is_empty() && report.notes.iter().any(|n| n.text.contains("data-defined symbol settings")), "{:?}", report.notes);
+}
+
+/// A layer's named styles (QGIS's style manager) come in beside the one it is drawn with, and the
+/// project's map themes with the layers they show and the style each names. A theme that switches
+/// classes off draws its layer with a style of its own, those classes off.
+#[test]
+fn a_layer_s_styles_and_the_map_themes_come_in() {
+    let symbols = r#"<symbols>
+          <symbol type="marker" name="0" alpha="1"><layer class="SimpleMarker" enabled="1"><prop k="color" v="200,0,0,255"/></layer></symbol>
+          <symbol type="marker" name="1" alpha="1"><layer class="SimpleMarker" enabled="1"><prop k="color" v="0,0,200,255"/></layer></symbol>
+          <symbol type="marker" name="2" alpha="1"><layer class="SimpleMarker" enabled="1"><prop k="color" v="0,200,0,255"/></layer></symbol>
+        </symbols>"#;
+    let rules = r#"<rules key="root">
+          <rule key="a" filter="&quot;rank&quot; = 1" symbol="0"/>
+          <rule key="b" filter="&quot;rank&quot; = 2" symbol="1"/>
+          <rule key="c" filter="&quot;rank&quot; = 3" symbol="2" active="0"/>
+        </rules>"#;
+    let qgs = format!(
+        r#"<qgis version="3.40.0">
+      <layer-tree-group><layer-tree-layer id="towns" name="Towns" checked="Qt::Checked"/><layer-tree-layer id="roads" name="Roads" checked="Qt::Checked"/></layer-tree-group>
+      <projectlayers>
+        <maplayer type="vector"><id>towns</id><datasource>/d/towns.shp</datasource><layername>Towns</layername><provider>ogr</provider>
+          <renderer-v2 type="RuleRenderer">{rules}{symbols}</renderer-v2>
+          <map-layer-style-manager current="day">
+            <map-layer-style name="day"/>
+            <map-layer-style name="night"><qgis><layerOpacity>0.5</layerOpacity><renderer-v2 type="RuleRenderer">{rules}{symbols}</renderer-v2></qgis></map-layer-style>
+            <map-layer-style name="empty"/>
+          </map-layer-style-manager>
+        </maplayer>
+        <maplayer type="vector"><id>roads</id><datasource>/d/roads.shp</datasource><layername>Roads</layername><provider>ogr</provider></maplayer>
+      </projectlayers>
+      <visibility-presets>
+        <visibility-preset name="Only c"><layer id="towns" visible="1" style="day"/>
+          <checked-legend-nodes id="towns"><checked-legend-node id="c"/></checked-legend-nodes></visibility-preset>
+        <visibility-preset name="ONLY C"/>
+        <visibility-preset name="Dark"><layer id="towns" visible="1" style="night"/><layer id="gone" visible="1"/></visibility-preset>
+        <visibility-preset name="Only a"><layer id="towns" visible="1" style="day"/><layer id="roads" visible="1"/>
+          <checked-legend-nodes id="towns"><checked-legend-node id="a"/></checked-legend-nodes></visibility-preset>
+      </visibility-presets>
+    </qgis>"#
+    );
+    let mut report = Report::default();
+    let p = read_project(&qgs, "", &mut report).unwrap();
+    let classes = |s: &Style| match &s.renderer {
+        Some(Renderer::Unique { classes, off, .. }) => classes.len() - off.len(),
+        other => panic!("{other:?}"),
+    };
+    let towns = &p.layers.iter().find(|l| l.name == "Towns").unwrap().style;
+    assert_eq!(classes(towns), 2, "a rule switched off draws nothing: {:?}", towns.renderer);
+    let named = &p.layer_styles["towns"];
+    assert_eq!(named.current, "day");
+    // `empty` has no style of its own to draw with; the theme's own style follows the others.
+    assert_eq!(named.names, ["day", "night", "day · Only c", "day · Only a"]);
+    assert_eq!(named.others[0].1.transparency, Some(50.0));
+    // A theme switches on a class the style has off, too.
+    let symbol = |s: &Style| match &s.renderer {
+        Some(Renderer::Unique { classes, .. }) if classes.len() == 1 => classes[0].1.fill,
+        Some(Renderer::Single(symbol)) => symbol.fill,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(symbol(&named.others[1].1), Rgba::rgb(0, 200, 0));
+    assert_eq!(symbol(&named.others[2].1), Rgba::rgb(200, 0, 0));
+    assert!(report.notes.iter().any(|n| n.text.contains("map theme 'ONLY C'")), "{:?}", report.notes);
+    assert!(!p.layer_styles.contains_key("roads"));
+    let themes: Vec<_> = p.themes.iter().map(|t| (t.name.as_str(), t.layers.clone())).collect();
+    assert_eq!(
+        themes,
+        [
+            ("Only c", vec![("towns".to_string(), Some("day · Only c".to_string()))]),
+            ("Dark", vec![("towns".to_string(), Some("night".to_string()))]),
+            ("Only a", vec![("towns".to_string(), Some("day · Only a".to_string())), ("roads".to_string(), None)]),
+        ]
+    );
+    assert!(!report.notes.iter().any(|n| n.text.contains("its map themes") || n.text.contains("other styles")), "{:?}", report.notes);
+}
+
+/// The classes a map theme switches off are those of the renderer inside an inverted one, as QGIS's
+/// legend lists them.
+#[test]
+fn a_theme_switches_the_classes_inside_an_inverted_renderer() {
+    let symbol = |n: u8| {
+        format!(
+            r#"<symbol type="fill" name="{n}" alpha="1"><layer class="SimpleFill" enabled="1"><prop k="color" v="{n}0,0,0,255"/></layer></symbol>"#
+        )
+    };
+    let text = format!(
+        r#"<qgis version="3.40.0"><renderer-v2 type="invertedPolygonRenderer"><renderer-v2 type="categorizedSymbol" attr="kind">
+        <categories><category value="a" symbol="1" label="a" render="true"/><category value="b" symbol="2" label="b" render="false"/></categories>
+        <symbols>{}{}</symbols></renderer-v2></renderer-v2></qgis>"#,
+        symbol(1),
+        symbol(2)
+    );
+    let doc = roxmltree::Document::parse(&text).unwrap();
+    let mut report = Report::default();
+    let mut with = |on: &[&str]| super::with_classes(&text, doc.root_element(), &on.iter().copied().collect(), "l", &mut report);
+    assert!(with(&["0"]).is_none(), "so already");
+    let b = with(&["1"]).unwrap();
+    assert!(b.inverted);
+    let direct = read_style(
+        &text
+            .replace(r#"render="true""#, r#"render="X""#)
+            .replace(r#"render="false""#, r#"render="true""#)
+            .replace(r#"render="X""#, r#"render="false""#),
+        "l",
+        &mut Report::default(),
+    )
+    .unwrap();
+    assert_eq!(b.renderer, direct.renderer);
 }

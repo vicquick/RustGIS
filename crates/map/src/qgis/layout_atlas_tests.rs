@@ -238,3 +238,54 @@ fn an_atlas_map_turned_is_said() {
         assert_eq!(layout_notes(&report).contains(&note), said, "{turn}: {:?}", report.notes);
     }
 }
+
+/// A map item following a map theme follows it as a frame: one of its own, or one per page from
+/// its data-defined theme (a field's, or an expression's), which QGIS takes over its own. Neither
+/// is said as a layer set of its own.
+#[test]
+fn a_map_item_s_theme_is_its_frame_s() {
+    let (text, _) = corpus();
+    let frames = |p: &Project| {
+        let l = &p.layouts[0].layout;
+        let frame = p.layouts[0].series.as_ref().unwrap().frame;
+        let ElementKind::MapFrame { theme, .. } = &l.element(frame).unwrap().kind else { panic!("not a map frame") };
+        let theme = theme.clone();
+        (theme, l.frame_theme_expressions.get(&frame).cloned())
+    };
+    let main = r#"followPreset="false" followPresetName="" frame="true" frameJoinStyle="miter" groupUuid="" id="" isTemporal="0" itemRotation="0" keepLayerSet="false" labelMargin="0,mm" mapFlags="0" mapRotation="0" opacity="1" outlineWidthM="0.3,mm" position="10,20,mm""#;
+    assert_eq!(text.matches(main).count(), 1);
+    let fixed = text.replace(
+        main,
+        &main
+            .replace(r#"followPreset="false" followPresetName="""#, r#"followPreset="true" followPresetName="Night""#)
+            .replace(r#"keepLayerSet="false""#, r#"keepLayerSet="true""#),
+    );
+    let mut report = Report::default();
+    assert_eq!(frames(&read(&fixed, &mut report)), (Some("Night".to_string()), None));
+    assert!(!layout_notes(&report).iter().any(|n| n.contains("set of layers")), "{:?}", report.notes);
+
+    // The main map's data-defined settings: the first `properties` after its `position`.
+    let at = fixed.find(r#"followPresetName="Night""#).unwrap();
+    let props = at + fixed[at..].find(r#"<Option name="properties"/>"#).unwrap();
+    let dd = |kind: &str, what: &str| {
+        let mut t = fixed.clone();
+        t.replace_range(
+            props..props + r#"<Option name="properties"/>"#.len(),
+            &format!(
+                r#"<Option name="properties" type="Map"><Option name="dataDefinedMapStylePreset" type="Map"><Option name="active" type="bool" value="true"/>{what}<Option name="type" type="int" value="{kind}"/></Option></Option>"#
+            ),
+        );
+        t
+    };
+    let mut report = Report::default();
+    let p = read(&dd("2", r#"<Option name="field" type="QString" value="theme"/>"#), &mut report);
+    assert_eq!(frames(&p), (None, Some("coalesce(\"theme\", 'Night')".to_string())));
+    let p = read(&dd("3", r#"<Option name="expression" type="QString" value="'Day'"/>"#), &mut report);
+    assert_eq!(frames(&p), (None, Some("coalesce('Day', 'Night')".to_string())));
+
+    // A layer set of its own is still said.
+    let own = text.replace(main, &main.replace(r#"keepLayerSet="false""#, r#"keepLayerSet="true""#));
+    let mut report = Report::default();
+    assert_eq!(frames(&read(&own, &mut report)), (None, None));
+    assert!(layout_notes(&report).iter().any(|n| n.contains("set of layers")), "{:?}", report.notes);
+}

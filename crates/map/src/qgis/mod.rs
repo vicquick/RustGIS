@@ -1376,6 +1376,32 @@ pub struct Project {
     pub relations: Vec<ProjectRelation>,
     /// Its print layouts, each page a layout of its own ([`layout`]).
     pub layouts: Vec<ProjectLayout>,
+    /// The named styles of its layers that have more than one (QGIS's style manager), by the
+    /// layer's QGIS id.
+    pub layer_styles: HashMap<String, NamedStyles>,
+    /// Its map themes, in the order QGIS lists them.
+    pub themes: Vec<ProjectTheme>,
+}
+
+/// A layer's named styles, as QGIS's style manager keeps them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NamedStyles {
+    /// The style the layer is drawn with: [`ProjectLayer::style`] is it.
+    pub current: String,
+    /// Every style's name in the manager's order, the current one among them.
+    pub names: Vec<String>,
+    /// The other styles, read, each by its name.
+    pub others: Vec<(String, Style)>,
+}
+
+/// A map theme of a QGIS project: the layers it shows and the style each is drawn with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProjectTheme {
+    pub name: String,
+    /// The layers it shows, by their QGIS id, each with the style it names (one of
+    /// [`Project::layer_styles`], or a style made for the theme when it switches classes off).
+    /// A layer it doesn't list is hidden.
+    pub layers: Vec<(String, Option<String>)>,
 }
 
 /// A group of a QGIS project's layer tree.
@@ -1503,6 +1529,8 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
         bookmarks: Vec::new(),
         relations: Vec::new(),
         layouts: Vec::new(),
+        layer_styles: HashMap::new(),
+        themes: Vec::new(),
     };
     // The layer tree (QGIS 2's legend before it): the order layers draw in (top first), which
     // are checked, and their groups.
@@ -1538,6 +1566,8 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
         }
     }
     let mut layers: Vec<(Option<usize>, ProjectLayer)> = Vec::new();
+    // Each layer's `<maplayer>` by its id, for the classes a map theme switches off.
+    let mut layer_nodes: HashMap<String, Node> = HashMap::new();
     // QGIS group layers (a group drawn as one) whose blending mode RustGIS's groups don't have,
     // and those with a draw effect.
     let (mut blended, mut effects) = (Vec::new(), Vec::new());
@@ -1589,6 +1619,7 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
             }
             continue;
         }
+        layer_nodes.insert(id.clone(), ml);
         let at = tree.layers.iter().position(|l| l.id == id);
         let place = at.and_then(|i| tree.layers.get(i));
         let (visible, checked, group) = place.map_or((true, true, None), |l| (l.visible, l.checked, l.group));
@@ -1604,6 +1635,9 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
             note_matching(&name, "its filter (subset string)", &[(q, dialect(path, &provider))], report);
         }
         let style = read_style_node(ml, &name, report);
+        if let Some(named) = named_styles(ml, &name, report) {
+            project.layer_styles.insert(id.clone(), named);
+        }
         let annotations = if kind == "annotation" { annotation::read(ml, dir, &name, report) } else { Vec::new() };
         let (layer_crs, layer_crs_authid, layer_crs_error, layer_crs_notes) = match child(ml, "srs").and_then(resolve_srs) {
             Some(s) => (s.crs, s.authid, s.error, s.notes),
@@ -1631,6 +1665,7 @@ pub fn read_project(text: &str, dir: &str, images: &mut ReadImage, report: &mut 
             },
         ));
     }
+    project.themes = read_themes(text, root, &mut project.layer_styles, &layer_nodes, report);
     project.main_annotations = child(root, "main-annotation-layer").and_then(|m| main_annotations(m, dir, report));
     // In the layer tree's order; layers it doesn't hold go below.
     layers.sort_by_key(|(at, _)| at.unwrap_or(usize::MAX));
@@ -1964,19 +1999,6 @@ fn old_labels(node: Node) -> bool {
 
 /// Notes a layer's settings RustGIS has no place for (a project's `<maplayer>` or a style's root).
 fn layer_notes(node: Node, layer: &str, report: &mut Report) {
-    if let Some(m) = child(node, "map-layer-style-manager") {
-        let current = m.attribute("current").unwrap_or_default();
-        let others: Vec<&str> = m
-            .children()
-            .filter(|s| s.has_tag_name("map-layer-style"))
-            .filter_map(|s| s.attribute("name"))
-            .filter(|n| *n != current)
-            .take(8)
-            .collect();
-        if !others.is_empty() {
-            report.skipped(layer, format!("its other styles ({}): only the current one is carried over", others.join(", ")));
-        }
-    }
     let count = |list: &str, item: &str| child(node, list).map_or(0, |l| l.children().filter(|c| c.has_tag_name(item)).count());
     if count("vectorjoins", "join") > 0 {
         report.skipped(layer, "its joins to other layers' fields");
@@ -1989,20 +2011,204 @@ fn layer_notes(node: Node, layer: &str, report: &mut Report) {
     }
 }
 
-/// Notes the project's parts RustGIS has no place for: annotations of QGIS's older kind and map
-/// themes (print layouts: [`layout::read_layouts`]).
+/// Notes the project's parts RustGIS has no place for: annotations of QGIS's older kind (print
+/// layouts: [`layout::read_layouts`]).
 fn project_notes(root: Node, report: &mut Report) {
-    let count = |list: &str, item: &str| child(root, list).map_or(0, |l| l.children().filter(|c| c.has_tag_name(item)).count());
     // QGIS 3's older annotations, kept beside the annotation layers (form, HTML, SVG and text
     // balloons).
     let balloons = child(root, "Annotations").map_or(0, |a| a.children().filter(Node::is_element).count());
     if balloons > 0 {
         report.skipped("", format!("its annotations of QGIS's older kind ({balloons}: text, HTML, SVG and form balloons)"));
     }
-    let themes = count("visibility-presets", "visibility-preset");
-    if themes > 0 {
-        report.skipped("", format!("its map themes ({themes})"));
+}
+
+/// A layer's named styles (`<map-layer-style-manager>`), each other than the one it is drawn with
+/// read from its `<qgis>`; `None` for a layer with one. Those past
+/// [`crate::layer_styles::MAX_LAYER_STYLES`] are left out, and said.
+fn named_styles(ml: Node, layer: &str, report: &mut Report) -> Option<NamedStyles> {
+    use crate::layer_styles::{MAX_LAYER_STYLES, style_name};
+    let manager = child(ml, "map-layer-style-manager")?;
+    let current =
+        style_name(manager.attribute("current").unwrap_or_default()).unwrap_or_else(|_| crate::layer_styles::DEFAULT_STYLE.into());
+    let mut named = NamedStyles { current: current.clone(), names: Vec::new(), others: Vec::new() };
+    let mut past = 0;
+    for s in manager.children().filter(|s| s.has_tag_name("map-layer-style")) {
+        let given = s.attribute("name").unwrap_or_default();
+        // (Names differing only in case are two styles in QGIS, one in RustGIS: the current stays.)
+        let taken = |n: &String| n.eq_ignore_ascii_case(given.trim());
+        let name = style_name(given).ok().filter(|n| n == &current || !(taken(&current) || named.names.iter().any(taken)));
+        let Some(name) = name else {
+            let shown: String = given.chars().take(40).collect();
+            report.skipped(layer, format!("its style '{shown}', whose name is blank, too long or another style's but for case"));
+            continue;
+        };
+        if named.names.contains(&name) {
+            continue;
+        }
+        if name != current {
+            // QGIS keeps the current one in the layer itself; an other one without a style has
+            // nothing to draw with.
+            let Some(q) = child(s, "qgis") else { continue };
+            if named.names.len() + usize::from(!named.names.contains(&current)) >= MAX_LAYER_STYLES {
+                past += 1;
+                continue;
+            }
+            named.others.push((name.clone(), read_style_node(q, layer, report)));
+        }
+        named.names.push(name);
     }
+    if !named.names.contains(&current) {
+        named.names.insert(0, current);
+    }
+    if past > 0 {
+        report.skipped(layer, format!("its styles past the first {MAX_LAYER_STYLES} ({past})"));
+    }
+    (named.names.len() > 1).then_some(named)
+}
+
+/// The project's map themes (`<visibility-presets>`). A theme that switches classes of a layer off
+/// (`<checked-legend-nodes>`) draws it with a style of its own, made from the one it names with
+/// those classes off and added to the layer's styles (QGIS keeps that per theme; RustGIS's themes
+/// name styles).
+fn read_themes(
+    text: &str,
+    root: Node,
+    styles: &mut HashMap<String, NamedStyles>,
+    layers: &HashMap<String, Node>,
+    report: &mut Report,
+) -> Vec<ProjectTheme> {
+    let Some(presets) = child(root, "visibility-presets") else { return Vec::new() };
+    let mut themes = Vec::new();
+    for preset in presets.children().filter(|p| p.has_tag_name("visibility-preset")) {
+        if themes.len() >= crate::themes::MAX_THEMES {
+            report.skipped("", format!("map themes past the first {}", crate::themes::MAX_THEMES));
+            break;
+        }
+        let name = preset.attribute("name").map(str::trim).unwrap_or_default().to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let taken = |t: &ProjectTheme| t.name.to_lowercase() == name.to_lowercase();
+        if name.chars().count() > crate::themes::MAX_THEME_NAME || themes.iter().any(taken) {
+            let shown: String = name.chars().take(40).collect();
+            report.skipped("", format!("map theme '{shown}', whose name is too long or another theme's but for case"));
+            continue;
+        }
+        let mut theme = ProjectTheme { name: name.clone(), layers: Vec::new() };
+        for l in preset.children().filter(|l| l.has_tag_name("layer")) {
+            let Some(id) = l.attribute("id").filter(|id| layers.contains_key(*id)) else { continue };
+            if l.attribute("visible").is_some_and(|v| v != "1") {
+                continue;
+            }
+            let style = l.attribute("style").map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+            theme.layers.push((id.to_string(), style));
+        }
+        for checked in preset.children().filter(|c| c.has_tag_name("checked-legend-nodes")) {
+            let Some(id) = checked.attribute("id") else { continue };
+            let Some((_, style)) = theme.layers.iter_mut().find(|(l, _)| l == id) else { continue };
+            let Some(&node) = layers.get(id) else { continue };
+            let on: std::collections::HashSet<&str> =
+                checked.children().filter(|n| n.has_tag_name("checked-legend-node")).filter_map(|n| n.attribute("id")).collect();
+            let layer = child(node, "layername").and_then(|n| n.text()).map(str::trim).unwrap_or(id).to_string();
+            // The style the theme names: the layer's own, or one of its others.
+            let named = styles.get(id);
+            let base = style.clone().or_else(|| named.map(|n| n.current.clone()));
+            let source = match (named, base.as_deref()) {
+                (Some(n), Some(b)) if !b.eq_ignore_ascii_case(&n.current) => {
+                    let manager = child(node, "map-layer-style-manager");
+                    manager
+                        .and_then(|m| {
+                            m.children()
+                                .filter(|s| s.has_tag_name("map-layer-style"))
+                                .find(|s| s.attribute("name").is_some_and(|n| n.trim().eq_ignore_ascii_case(b)))
+                        })
+                        .and_then(|s| child(s, "qgis"))
+                }
+                _ => Some(node),
+            };
+            let Some(source) = source else { continue };
+            let Some(variant) = with_classes(text, source, &on, &layer, report) else { continue };
+            let base = base.unwrap_or_else(|| crate::layer_styles::DEFAULT_STYLE.into());
+            let entry = styles.entry(id.to_string()).or_insert_with(|| NamedStyles {
+                current: base.clone(),
+                names: vec![base.clone()],
+                others: Vec::new(),
+            });
+            if entry.names.len() >= crate::layer_styles::MAX_LAYER_STYLES {
+                let most = crate::layer_styles::MAX_LAYER_STYLES;
+                report.skipped(&layer, format!("the classes map theme '{name}' switches on and off: the layer has {most} styles"));
+                continue;
+            }
+            let own = crate::layout::numbered_within(&format!("{base} · {name}"), crate::layer_styles::MAX_LAYER_STYLE_NAME, |n| {
+                entry.names.iter().any(|o| o.eq_ignore_ascii_case(n))
+            });
+            entry.names.push(own.clone());
+            entry.others.push((own.clone(), variant));
+            *style = Some(own);
+        }
+        themes.push(theme);
+    }
+    themes
+}
+
+/// The style `node` (a `<maplayer>` or a style's `<qgis>`) gives with the classes `on` names
+/// switched on and the others off: rules by their key, categories and ranges by their uuid or else
+/// their place, as QGIS's legend names them; `None` for a renderer without classes, or one whose
+/// classes are so already.
+fn with_classes(text: &str, node: Node, on: &std::collections::HashSet<&str>, layer: &str, report: &mut Report) -> Option<Style> {
+    // A renderer around another (inverted polygons, merged features, clusters) has its classes.
+    let mut renderer = child(node, "renderer-v2")?;
+    while let Some(inner) = child(renderer, "renderer-v2") {
+        renderer = inner;
+    }
+    let class = |n: Node| n.has_tag_name("category") || n.has_tag_name("range");
+    // Each class whose switch isn't as `on` has it, with the attribute that is it and its value.
+    let mut switched: Vec<(Node, &str, &str)> = Vec::new();
+    match renderer.attribute("type") {
+        Some("RuleRenderer") => {
+            for r in renderer.descendants().filter(|r| r.has_tag_name("rule")) {
+                // Off is `checkstate="0"` in QGIS and `active="0"` in older files: on, neither is.
+                let off = ["checkstate", "active"].into_iter().filter(|a| r.attribute(*a) == Some("0"));
+                if r.attribute("key").is_some_and(|k| on.contains(k)) {
+                    switched.extend(off.map(|a| (r, a, "1")));
+                } else if off.count() == 0 {
+                    switched.push((r, "active", "0"));
+                }
+            }
+        }
+        Some("categorizedSymbol" | "graduatedSymbol") => {
+            let lists = ["categories", "ranges"].into_iter().filter_map(|list| child(renderer, list));
+            for (i, c) in lists.flat_map(|list| list.children().filter(|c| class(*c))).enumerate() {
+                let shown = c.attribute("uuid").is_some_and(|u| on.contains(u)) || on.contains(i.to_string().as_str());
+                if shown != (c.attribute("render") != Some("false")) {
+                    switched.push((c, "render", if shown { "true" } else { "false" }));
+                }
+            }
+        }
+        _ => return None,
+    }
+    if switched.is_empty() {
+        return None;
+    }
+    let range = node.range();
+    // The edits, each a span of `text` and what goes in its place, from the last back.
+    let mut edits: Vec<(std::ops::Range<usize>, String)> = switched
+        .iter()
+        .map(|(n, attr, value)| match n.attribute_node(*attr) {
+            Some(a) => (a.range_value(), (*value).to_string()),
+            None => {
+                let at = n.range().start + 1 + n.tag_name().name().len();
+                (at..at, format!(" {attr}=\"{value}\""))
+            }
+        })
+        .collect();
+    edits.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
+    let mut edited = text.get(range.clone())?.to_string();
+    for (r, with) in edits {
+        edited.replace_range(r.start - range.start..r.end - range.start, &with);
+    }
+    let doc = roxmltree::Document::parse(&edited).ok()?;
+    Some(read_style_node(doc.root_element(), layer, report))
 }
 
 /// Notes what the layer tree's groups carry over only in part: groups past RustGIS's limits,

@@ -938,7 +938,15 @@ fn map_item(item: Node, place: &Placed, id: Option<String>, target: &mut Project
     let per_mm = (place.w > 0.0).then(|| (extent[2] - extent[0]) / place.w).filter(|v| v.is_finite() && *v > 0.0);
     let turn = num(item, "mapRotation").filter(|r| r.is_finite()).unwrap_or(0.0);
     let grid = grid::map_grid(item, map_crs.as_deref(), extent, per_mm, turn, tally);
-    if item.attribute("keepLayerSet") == Some("true") || item.attribute("followPreset") == Some("true") {
+    // The map theme it follows: one of its own, or one per atlas page from an expression, which
+    // QGIS takes over its own.
+    let fixed = (item.attribute("followPreset") == Some("true"))
+        .then(|| item.attribute("followPresetName").map(str::trim).filter(|n| !n.is_empty()))
+        .flatten()
+        .map(str::to_string);
+    // (Where the expression gives none, QGIS falls back on the item's own.)
+    let by_page = theme_expression(item, fixed.as_deref());
+    if item.attribute("keepLayerSet") == Some("true") && fixed.is_none() && by_page.is_none() {
         tally.locked_layers += 1;
     }
     let framed = item.attribute("frame") == Some("true");
@@ -968,7 +976,7 @@ fn map_item(item: Node, place: &Placed, id: Option<String>, target: &mut Project
         more_extents: Vec::new(),
         extent_numbers: false,
         hide_graticule: false,
-        theme: None,
+        theme: if by_page.is_some() { None } else { fixed },
     };
     // Its background shows only where the map draws nothing: a frame draws its map's own.
     let white = Rgba::rgb(255, 255, 255);
@@ -978,6 +986,9 @@ fn map_item(item: Node, place: &Placed, id: Option<String>, target: &mut Project
         tally.map_backgrounds += 1;
     }
     let element = target.layout.add(name_or(id, "Map"), (place.x, place.y, place.w, place.h), kind);
+    if let Some(expression) = by_page {
+        target.layout.frame_theme_expressions.insert(element, expression);
+    }
     target.frames.push(LayoutFrame { element, extent, crs });
     atlas::drive(item, element, target, tally);
     // The surrounds and overviews of its map find its frame by its id.
@@ -985,6 +996,39 @@ fn map_item(item: Node, place: &Placed, id: Option<String>, target: &mut Project
         tally.maps.entry((uuid.to_string(), place.page)).or_insert(element);
     }
     surround::overviews(item, place.page, element, tally);
+}
+
+/// The longest map theme expression a frame takes (`layout.frameThemeExpression`'s limit).
+const MAX_THEME_EXPRESSION: usize = 2000;
+
+/// The expression a map item's data-defined map theme (`dataDefinedMapStylePreset`) is taken
+/// from, when it is switched on: a field's name stands quoted, as a field is read in an expression.
+/// `own` is the theme it follows where the expression gives null.
+fn theme_expression(item: Node, own: Option<&str>) -> Option<String> {
+    // QGIS keeps an item's data-defined settings in its `<LayoutObject>`.
+    let property = item
+        .children()
+        .filter(|c| c.has_tag_name("LayoutObject"))
+        .flat_map(|o| o.children())
+        .filter(|c| c.has_tag_name("dataDefinedProperties"))
+        .flat_map(|d| d.descendants())
+        .find(|o| o.has_tag_name("Option") && o.attribute("name") == Some("dataDefinedMapStylePreset"))?;
+    let value = |name: &str| {
+        property.children().find(|o| o.has_tag_name("Option") && o.attribute("name") == Some(name)).and_then(|o| o.attribute("value"))
+    };
+    if value("active") != Some("true") {
+        return None;
+    }
+    let text = match value("type") {
+        Some("2") => value("field").map(str::trim).filter(|f| !f.is_empty()).map(|f| format!("\"{}\"", f.replace('"', "\"\""))),
+        Some("3") => value("expression").map(str::trim).filter(|e| !e.is_empty()).map(str::to_string),
+        _ => None,
+    }?;
+    let text = match own {
+        Some(own) => format!("coalesce({text}, '{}')", own.replace('\'', "''")),
+        None => text,
+    };
+    (text.chars().count() <= MAX_THEME_EXPRESSION).then_some(text)
 }
 
 /// A label, `id` its name and `layout` its QGIS layout's.
@@ -1718,7 +1762,7 @@ impl Tally {
             ),
             (self.bar_text_sizes, "scale bars' text sizes outside 4 to 100 pt, drawn at the nearest"),
             (self.map_backgrounds, "map items' background colours, drawn as the map's own"),
-            (self.locked_layers, "map items showing a set of layers or a map theme of their own, showing the map's layers"),
+            (self.locked_layers, "map items showing a set of layers of their own, showing the map's layers"),
             (self.turned_items, "turned maps, drawn upright"),
             (self.blended, "items' blending modes, drawn normally"),
             (self.translucent, "translucent maps, drawn opaque"),

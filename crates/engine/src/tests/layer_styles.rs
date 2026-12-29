@@ -98,6 +98,63 @@ fn a_theme_of_layer_styles_is_shown_as_the_one_the_map_is_in() {
     assert!(s.map().shows_theme(0));
 }
 
+/// A QGIS project's layer styles come in as the layer's named styles, and its map themes as the
+/// map's, each recording the layers it shows and the style it draws each with; the map stays as
+/// the project left it.
+#[test]
+fn a_qgis_project_s_layer_styles_and_map_themes_come_in() {
+    let dir = std::env::temp_dir().join(format!("rustgis-layer-styles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let points = r#"{"type":"FeatureCollection","features":[
+        {"type":"Feature","properties":{"rank":1},"geometry":{"type":"Point","coordinates":[8.0,50.0]}},
+        {"type":"Feature","properties":{"rank":2},"geometry":{"type":"Point","coordinates":[8.1,50.1]}}]}"#;
+    for name in ["towns", "roads"] {
+        std::fs::write(dir.join(format!("{name}.geojson")), points).unwrap();
+    }
+    let symbols = r#"<symbols><symbol type="marker" name="0" alpha="1"><layer class="SimpleMarker" enabled="1"><prop k="color" v="200,0,0,255"/></layer></symbol></symbols>"#;
+    let labels =
+        r#"<labeling type="simple"><settings calloutType="simple"><text-style fieldName="rank" fontSize="10"/></settings></labeling>"#;
+    let qgs = format!(
+        r#"<qgis version="3.40.0">
+      <layer-tree-group><layer-tree-layer id="towns" name="Towns" checked="Qt::Checked"/><layer-tree-layer id="roads" name="Roads" checked="Qt::Checked"/></layer-tree-group>
+      <projectlayers>
+        <maplayer type="vector" labelsEnabled="1" hasScaleBasedVisibilityFlag="1" minScale="50000" maxScale="1000"><id>towns</id><datasource>{dir}/towns.geojson</datasource><layername>Towns</layername><provider>ogr</provider>
+          <renderer-v2 type="singleSymbol">{symbols}</renderer-v2>{labels}
+          <map-layer-style-manager current="day">
+            <map-layer-style name="day"/>
+            <map-layer-style name="night"><qgis><layerOpacity>0.5</layerOpacity><renderer-v2 type="singleSymbol">{symbols}</renderer-v2></qgis></map-layer-style>
+          </map-layer-style-manager>
+        </maplayer>
+        <maplayer type="vector"><id>roads</id><datasource>{dir}/roads.geojson</datasource><layername>Roads</layername><provider>ogr</provider></maplayer>
+      </projectlayers>
+      <visibility-presets>
+        <visibility-preset name="Dark"><layer id="towns" visible="1" style="night"/></visibility-preset>
+        <visibility-preset name="All"><layer id="towns" visible="1" style="day"/><layer id="roads" visible="1"/></visibility-preset>
+      </visibility-presets>
+    </qgis>"#,
+        dir = dir.display()
+    );
+    let mut s = Session::new(Project::default());
+    s.run("project.importQgis", &json!({"text": qgs})).unwrap();
+    let towns = s.map().layer_by_name("Towns").unwrap();
+    assert_eq!((towns.current_style(), towns.style_names()), ("day", vec!["day", "night"]));
+    assert!(towns.transparency == 0.0 && towns.labels.enabled && towns.min_scale.is_some());
+    assert!(s.map().layers.iter().all(|l| l.visible), "the map as the project left it");
+    let themes = s.run("map.themes", &json!({})).unwrap();
+    assert_eq!(themes[0]["name"], "Dark");
+    assert_eq!(themes[0]["visible"], json!(["Towns"]));
+    assert_eq!(themes[0]["styles"], json!([{"layer": "Towns", "style": "night"}]));
+    assert_eq!(themes[1]["styles"], json!([{"layer": "Towns", "style": "day"}]));
+    assert!(s.map().shows_theme(1));
+    s.run("map.theme.apply", &json!({"name": "Dark"})).unwrap();
+    let towns = s.map().layer_by_name("Towns").unwrap();
+    assert_eq!((towns.current_style(), towns.transparency), ("night", 50.0));
+    assert!(!towns.labels.enabled && towns.min_scale.is_none(), "nothing the style doesn't set is the other's");
+    assert!(!s.map().layer_by_name("Roads").unwrap().visible);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A theme names the style of the layers it shows only: applying it leaves a hidden one in its own.
 #[test]
 fn a_map_theme_leaves_the_style_of_a_layer_it_hides() {

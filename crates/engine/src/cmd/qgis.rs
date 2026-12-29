@@ -433,6 +433,7 @@ fn import_project(s: &mut Session, p: &Value) -> CmdResult {
     note_texts_under_layers_above(&drawn, &mut report);
     add_groups(s, &project, &came_in, &mut report);
     add_relations(s, &project, &came_in, &mut report);
+    add_styles_and_themes(s, &project, &came_in, &mut report);
     go_to_view(s, &project, degrees, projected);
     add_bookmarks(s, &project, &mut report);
     let layouts = add_layouts(s, &mut project, dir.as_deref(), &came_in, &mut pictures, &mut report, !on_copy)?;
@@ -455,6 +456,110 @@ fn import_project(s: &mut Session, p: &Value) -> CmdResult {
         answer["layouts"] = json!(layouts);
     }
     Ok(answer)
+}
+
+/// The named styles of the project's layers (QGIS's style manager), and its map themes. Each other
+/// style is applied to its layer as the one it is drawn with was, and kept; each theme then puts
+/// the map as it shows it (the layers and web tile layers it lists shown, the others hidden, each
+/// drawn with the style it names) and records it, as Add Theme does. The map is left as the
+/// project left it. Its groups stay as they are: QGIS's layouts draw a theme's layers whatever
+/// their groups' boxes say.
+fn add_styles_and_themes(s: &mut Session, project: &qgis::Project, came_in: &[CameIn], report: &mut Report) {
+    use rustgis_map::layer_styles::{LayerStyles, NamedStyle, StyleLook};
+    let came = |qid: &str| came_in.iter().find(|c| project.layers.get(c.index).is_some_and(|l| l.id == qid));
+    // In the layers' order, so the notes come in the same one each time.
+    for c in came_in {
+        let Some(layer) = project.layers.get(c.index) else { continue };
+        let Some(named) = project.layer_styles.get(&layer.id) else { continue };
+        for &id in &c.ids {
+            let Some(l) = s.map().layer(id) else { continue };
+            let (current, time) = (StyleLook::of(l), l.time.clone());
+            let mut styles = Vec::with_capacity(named.names.len());
+            for name in &named.names {
+                if *name == named.current {
+                    styles.push(NamedStyle { name: name.clone(), look: None });
+                    continue;
+                }
+                let Some((_, style)) = named.others.iter().find(|(n, _)| n == name) else { continue };
+                // On a plain layer: what the style doesn't set isn't the current one's.
+                if let Some(l) = s.map_mut().layer_mut(id) {
+                    StyleLook::plain(l).put(l);
+                }
+                let applied = apply_style(s, id, &layer.name, style, report);
+                if let Err(e) = &applied {
+                    report.skipped(&layer.name, format!("its style '{name}': {e}"));
+                }
+                let Some(l) = s.map_mut().layer_mut(id) else { break };
+                if matches!(applied, Ok(true)) {
+                    styles.push(NamedStyle { name: name.clone(), look: Some(Box::new(StyleLook::of(l))) });
+                }
+                current.clone().put(l);
+                l.time.clone_from(&time);
+            }
+            if let Some(l) = s.map_mut().layer_mut(id)
+                && styles.len() > 1
+            {
+                l.styles = Some(LayerStyles { current: named.current.clone(), styles });
+            }
+        }
+    }
+    if project.themes.is_empty() {
+        return;
+    }
+    // The layers and tile layers each QGIS layer came in as.
+    let tiles_of = |c: &CameIn, m: &rustgis_map::Map| -> Vec<usize> {
+        c.key.as_ref().map_or_else(Vec::new, |(url, kind)| {
+            m.tiles.iter().enumerate().filter(|(_, t)| t.url == *url && t.kind == *kind).map(|(i, _)| i).collect()
+        })
+    };
+    let m = s.map_mut();
+    let saved: Vec<(bool, String)> = m.layers.iter().map(|l| (l.visible, l.current_style().to_string())).collect();
+    let saved_tiles: Vec<bool> = m.tiles.iter().map(|t| t.visible).collect();
+    let mut unnamed = Vec::new();
+    for theme in &project.themes {
+        let mut shown: std::collections::HashMap<u32, Option<&str>> = std::collections::HashMap::new();
+        let mut tiles = std::collections::HashSet::new();
+        for (qid, style) in &theme.layers {
+            let Some(c) = came(qid) else { continue };
+            shown.extend(c.ids.iter().map(|id| (*id, style.as_deref())));
+            tiles.extend(tiles_of(c, m));
+        }
+        for (i, l) in m.layers.iter_mut().enumerate() {
+            l.visible = shown.contains_key(&l.id);
+            // A layer it shows without naming a style is drawn with the one the project left it in.
+            let style = shown.get(&l.id).copied().flatten().unwrap_or(&saved[i].1);
+            if l.has_other_styles() && l.use_style(style).is_err() {
+                unnamed.push(format!("{} ({style})", l.name));
+            }
+        }
+        for (i, t) in m.tiles.iter_mut().enumerate() {
+            t.visible = tiles.contains(&i);
+        }
+        match m.record_theme(theme.name.clone()) {
+            Ok(mut recorded) => {
+                super::themes::record_layer_styles(m, &mut recorded);
+                m.themes.push(recorded);
+            }
+            Err(e) => report.skipped("", format!("map theme {}: {e}", theme.name)),
+        }
+    }
+    for (l, (visible, style)) in m.layers.iter_mut().zip(&saved) {
+        l.visible = *visible;
+        if l.has_other_styles() {
+            let _ = l.use_style(style);
+        }
+    }
+    for (t, visible) in m.tiles.iter_mut().zip(saved_tiles) {
+        t.visible = visible;
+    }
+    if !unnamed.is_empty() {
+        unnamed.sort();
+        unnamed.dedup();
+        report.approximated(
+            "",
+            format!("styles map themes name that their layers don't have, drawn as the project left them: {}", unnamed.join(", ")),
+        );
+    }
 }
 
 /// What one of a project's layers came in as.
